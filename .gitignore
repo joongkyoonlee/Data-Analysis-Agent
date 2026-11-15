@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+uploads/
+reports/*.xlsx
+reports/*.docx
+reports/*.pptx
+.vscode/
+.idea/
