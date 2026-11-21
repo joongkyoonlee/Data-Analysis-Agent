@@ -19,13 +19,18 @@ Enterprise Air-Gapped Data-Analysis-Agent (폐쇄망 전용 대화형 비즈니�
 import os
 import re
 import json
+import math
+import time
+import uuid
 import sqlite3
 import datetime
+import pathlib
+import threading
+import webbrowser
 import urllib.request
 import urllib.error
 import pandas as pd
 from flask import Flask, request, jsonify, Response, render_template_string, send_file
-from werkzeug.utils import secure_filename
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -35,7 +40,8 @@ from pptx import Presentation
 from pptx.util import Inches as PptxInches, Pt as PptxPt
 from pptx.dml.color import RGBColor as PptxRGBColor
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, static_folder=os.path.join(BASE_DIR, 'static'), static_url_path='/static')
 app.config['UPLOAD_FOLDER'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 app.config['OUTPUT_FOLDER'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reports')
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -51,8 +57,72 @@ SLM_CONFIG = {
     "enabled": True,
     "provider": "ollama", # "ollama" or "custom"
     "endpoint": os.environ.get("SLM_ENDPOINT", "http://localhost:11434/api/generate"),
-    "model": os.environ.get("SLM_MODEL", "llama3.1:8b")
+    "model": os.environ.get("SLM_MODEL", "llama3.1:8b"),
+    # 8B 모델을 CPU로 돌리면 수십 초가 걸릴 수 있어 기본 60초
+    "timeout": float(os.environ.get("SLM_TIMEOUT", "60"))
 }
+
+# Ollama 생존 여부 캐시 (꺼져 있을 때 매 질문마다 기다리지 않도록)
+_slm_health = {"ok": None, "checked_at": 0.0}
+
+# 한글 질문 단어 -> 영문/한글 컬럼명 매칭용 동의어
+COLUMN_SYNONYMS = {
+    "매출": ["sales", "revenue", "매출"],
+    "이익": ["profit", "이익"],
+    "수익": ["profit", "수익"],
+    "수량": ["quantity", "qty", "수량"],
+    "단가": ["unit_price", "price", "단가"],
+    "가격": ["price", "가격"],
+    "금액": ["amount", "금액"],
+    "만족도": ["satisfaction", "만족도"],
+    "지역": ["region", "지역", "city"],
+    "카테고리": ["category", "카테고리"],
+    "분류": ["category", "분류"],
+    "유형": ["category", "type", "유형"],
+    "부서": ["department", "부서"],
+    "상품": ["product", "상품"],
+    "제품": ["product", "제품"],
+    "고객": ["customer", "고객"],
+    "등급": ["tier", "grade", "등급"],
+    "상태": ["status", "상태"],
+    "채널": ["channel", "채널"],
+    "담당자": ["assignee", "담당자"],
+    "우선순위": ["priority", "우선순위"],
+    "제목": ["title", "제목"],
+}
+
+# 집계하면 의미 없는 숫자 컬럼(일련번호, 코드 등)
+# 우선적으로 집계 대상이 될 만한 숫자 컬럼 힌트
+VALUE_HINTS = ["sales", "매출", "amount", "금액", "수치", "profit", "이익", "합계", "total", "price", "건수", "count", "quantity"]
+
+
+def q_ident(name):
+    """SQLite 식별자(테이블/컬럼명)를 안전하게 큰따옴표로 감싼다."""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def is_id_like(col):
+    c = str(col).lower()
+    if c in ("id", "no", "seq") or c.endswith("_id") or c.endswith("_no") or "code" in c:
+        return True
+    return any(k in c for k in ["번호", "연번", "순번", "코드", "우편"])
+
+
+def open_readonly_db():
+    """분석 쿼리는 읽기 전용으로 실행해 DB가 변경되지 않도록 한다."""
+    uri = pathlib.Path(DB_PATH).as_uri() + "?mode=ro"
+    return sqlite3.connect(uri, uri=True)
+
+
+def is_safe_select(sql):
+    """SELECT/WITH 로 시작하는 단일 조회문만 허용한다."""
+    if not sql:
+        return False
+    s = sql.strip().rstrip(';').strip()
+    if ';' in s:
+        return False
+    head = s.split(None, 1)[0].upper() if s.split() else ""
+    return head in ("SELECT", "WITH")
 
 current_session = {
     "question": "",
@@ -115,7 +185,7 @@ def get_db_schema():
     tables = [r[0] for r in cur.fetchall()]
     schema = {}
     for t in tables:
-        cur.execute(f"PRAGMA table_info({t});")
+        cur.execute(f"PRAGMA table_info({q_ident(t)});")
         cols = [{"name": r[1], "type": r[2]} for r in cur.fetchall()]
         schema[t] = cols
     conn.close()
@@ -124,9 +194,9 @@ def get_db_schema():
 def get_table_details(table_name):
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
-    cur.execute(f"PRAGMA table_info({table_name});")
+    cur.execute(f"PRAGMA table_info({q_ident(table_name)});")
     cols_info = cur.fetchall()
-    cur.execute(f"SELECT * FROM {table_name} LIMIT 1")
+    cur.execute(f"SELECT * FROM {q_ident(table_name)} LIMIT 1")
     sample_row = cur.fetchone()
     conn.close()
 
@@ -140,7 +210,7 @@ def get_table_details(table_name):
         ctype = c[2].upper()
         sample_val = sample_row[idx] if sample_row else None
         
-        if any(d in cname.lower() for d in ['일', 'date', '월', 'month', '년', 'year', 'day']):
+        if any(d in cname.lower() for d in ['일', 'date', '월', 'month', '년', '연도', 'year', 'day']):
             date_cols.append(cname)
         elif ctype in ['INTEGER', 'REAL', 'FLOAT', 'NUMERIC', 'DOUBLE'] or isinstance(sample_val, (int, float)):
             num_cols.append(cname)
@@ -161,6 +231,8 @@ def call_local_slm(prompt, schema_context):
     """
     if not SLM_CONFIG["enabled"]:
         return None
+    if not slm_available():
+        return None
 
     try:
         sys_prompt = (
@@ -179,7 +251,7 @@ def call_local_slm(prompt, schema_context):
             data=json.dumps(payload).encode('utf-8'),
             headers={"Content-Type": "application/json"}
         )
-        with urllib.request.urlopen(req, timeout=3) as res:
+        with urllib.request.urlopen(req, timeout=SLM_CONFIG["timeout"]) as res:
             res_data = json.loads(res.read().decode('utf-8'))
             raw_response = res_data.get('response', '').strip()
             
@@ -190,16 +262,51 @@ def call_local_slm(prompt, schema_context):
                 sql = raw_response.split("```")[1].split("```")[0].strip()
             else:
                 sql = raw_response.strip()
-            return sql
+            sql = sql.strip().rstrip(';').strip()
+            return sql if is_safe_select(sql) else None
     except Exception:
         # 로컬 SLM이 실행 중이지 않은 오프라인 환경일 경우 자동 Fallback
         return None
 
-def smart_sql_synthesis(question, target_table=None):
+
+def slm_available():
+    """Ollama 서버가 켜져 있는지 1초 안에 확인하고 30초간 결과를 캐시한다."""
+    now = time.time()
+    if _slm_health["ok"] is not None and now - _slm_health["checked_at"] < 30:
+        return _slm_health["ok"]
+    ok = False
+    try:
+        base = SLM_CONFIG["endpoint"].split("/api/")[0]
+        with urllib.request.urlopen(base + "/api/tags", timeout=1) as res:
+            ok = res.status == 200
+    except Exception:
+        ok = False
+    _slm_health.update({"ok": ok, "checked_at": now})
+    return ok
+
+
+def find_mentioned_columns(q, candidates):
+    """질문에 언급된 컬럼을 언급 순서대로 찾는다 (컬럼명 직접 언급 + 한글 동의어)."""
+    found = []
+    for c in candidates:
+        pos = q.find(str(c).lower())
+        if pos >= 0:
+            found.append((pos, c))
+    for kw, keys in COLUMN_SYNONYMS.items():
+        pos = q.find(kw)
+        if pos < 0:
+            continue
+        for c in candidates:
+            if any(k in str(c).lower() for k in keys) and c not in [f[1] for f in found]:
+                found.append((pos, c))
+                break
+    found.sort(key=lambda x: x[0])
+    return [c for _, c in found]
+
+def smart_sql_synthesis(question, target_table=None, use_slm=True):
     """
-    폐쇄망 하이브리드 엔진:
-    1차: 로컬 SLM(Ollama) 질의 시도 (구동 중일 경우 고급 추론)
-    2차: 고속 내장 룰 엔진 (0.01초 내 정밀 SQL 생성)
+    어떤 테이블과 어떤 컬럼명이 들어와도 매칭하는 동적 스키마 추론 엔진
+    1차: 로컬 SLM(Ollama), 2차: 오프라인 룰 엔진
     """
     global current_active_table
     schema = get_db_schema()
@@ -222,71 +329,137 @@ def smart_sql_synthesis(question, target_table=None):
     text_cols = meta["text"]
     date_cols = meta["date"]
 
-    # --- 1차: 로컬 SLM 호출 시도 ---
-    schema_str = f"Table {target_table}({', '.join(cols)})"
-    slm_sql = call_local_slm(question, schema_str)
-    if slm_sql and slm_sql.upper().startswith("SELECT"):
-        return slm_sql, target_table, "Local SLM Engine (Ollama)"
+    # 1차: 로컬 SLM 호출 시도
+    if use_slm:
+        schema_str = f"Table {q_ident(target_table)}({', '.join(q_ident(c) for c in cols)})"
+        slm_sql = call_local_slm(question, schema_str)
+        if slm_sql:
+            return slm_sql, target_table, "Local SLM Engine (Ollama)"
 
-    # --- 2차: 폐쇄망 고속 룰 엔진 ---
+    # 2차: 오프라인 룰 엔진
     q = question.lower()
+    T = q_ident(target_table)
+    value_cols = [c for c in num_cols if not is_id_like(c)] or num_cols
 
-    # A. 날짜/시계열 추이
-    if any(k in q for k in ["추이", "날짜", "월별", "시계열", "일자", "흐름", "기간"]) and (date_cols or text_cols):
-        date_c = date_cols[0] if date_cols else text_cols[0]
-        if num_cols:
-            val_c = num_cols[0]
-            sql = f"SELECT {date_c}, SUM({val_c}) AS total_{val_c} FROM {target_table} GROUP BY {date_c} ORDER BY {date_c} ASC;"
+    mentioned_vals = find_mentioned_columns(q, value_cols)
+    mentioned_lbls = find_mentioned_columns(q, text_cols + date_cols)
+
+    def pick_default_val():
+        if mentioned_vals:
+            return mentioned_vals[0]
+        for hint in VALUE_HINTS:
+            for c in value_cols:
+                if hint in str(c).lower():
+                    return c
+        return value_cols[0] if value_cols else None
+
+    default_val = pick_default_val()
+    default_lbl = (mentioned_lbls[0] if mentioned_lbls else None) or (text_cols[0] if text_cols else cols[0])
+    engine = "Offline Rule Engine"
+
+    # A. 관계(상관) 분석: 숫자 컬럼 2개 산점도
+    if any(k in q for k in ["관계", "상관", "산점도", "연관"]) and len(value_cols) >= 2:
+        x = mentioned_vals[0] if mentioned_vals else value_cols[0]
+        rest = [c for c in (mentioned_vals[1:] + value_cols) if c != x]
+        y = rest[0]
+        sql = (f'SELECT {q_ident(x)}, {q_ident(y)} FROM {T} '
+               f'WHERE {q_ident(x)} IS NOT NULL AND {q_ident(y)} IS NOT NULL LIMIT 500;')
+        return sql, target_table, engine
+
+    # B. 분포 분석: 값 종류가 적으면 값별 건수, 많으면 10개 구간으로 나눠 건수 집계
+    if any(k in q for k in ["분포", "히스토그램", "구간", "편차", "퍼져"]):
+        if default_val:
+            v = q_ident(default_val)
+            conn = open_readonly_db()
+            n_distinct, v_min, v_max = conn.execute(
+                f"SELECT COUNT(DISTINCT {v}), MIN({v}), MAX({v}) FROM {T} WHERE {v} IS NOT NULL").fetchone()
+            conn.close()
+            span = (v_max - v_min) if isinstance(v_min, (int, float)) and isinstance(v_max, (int, float)) else 10
+            # 1~5점 만족도처럼 값 종류가 적은 척도는 값별로, 금액처럼 넓게 퍼진 값은 구간으로 집계
+            if n_distinct and n_distinct <= 15 and (span <= 20 or n_distinct <= 6):
+                sql = (f'SELECT {v} AS "구간", COUNT(*) AS "건수" FROM {T} WHERE {v} IS NOT NULL '
+                       f'GROUP BY {v} ORDER BY {v};')
+                return sql, target_table, engine
+            pfmt = "%.0f~%.0f" if span >= 100 else "%.2f~%.2f"
+            sql = (
+                f"WITH s AS (SELECT MIN({v}) AS mn, (MAX({v}) - MIN({v})) / 10.0 AS w FROM {T} WHERE {v} IS NOT NULL), "
+                f"b AS (SELECT CAST(IFNULL(MIN(({v} - s.mn) / NULLIF(s.w, 0), 9), 0) AS INTEGER) AS bin, s.mn AS mn, s.w AS w "
+                f"FROM {T}, s WHERE {v} IS NOT NULL) "
+                f"SELECT printf('{pfmt}', mn + bin * w, mn + (bin + 1) * w) AS \"구간\", COUNT(*) AS \"건수\" "
+                f"FROM b GROUP BY bin ORDER BY bin;"
+            )
         else:
-            sql = f"SELECT {date_c}, COUNT(*) AS count FROM {target_table} GROUP BY {date_c} ORDER BY {date_c} ASC;"
-        return sql, target_table, "Offline Rule Engine"
+            sql = f'SELECT {q_ident(default_lbl)}, COUNT(*) AS "건수" FROM {T} GROUP BY {q_ident(default_lbl)} ORDER BY "건수" DESC LIMIT 15;'
+        return sql, target_table, engine
 
-    # B. 순위/비교
-    if any(k in q for k in ["순위", "상위", "랭킹", "가장", "비교", "현황", "실적", "보도자료", "제목"]):
-        lbl_c = text_cols[1] if len(text_cols) > 1 else (text_cols[0] if text_cols else cols[0])
-        if num_cols:
-            val_c = num_cols[0]
-            sql = f"SELECT {lbl_c}, SUM({val_c}) AS total_{val_c} FROM {target_table} GROUP BY {lbl_c} ORDER BY total_{val_c} DESC LIMIT 10;"
+    # C. 날짜/시계열 추이
+    if any(k in q for k in ["추이", "날짜", "월별", "시계열", "일자", "흐름", "기간", "트렌드"]) and (date_cols or text_cols):
+        date_c = (mentioned_lbls[0] if mentioned_lbls and mentioned_lbls[0] in date_cols else None) or (date_cols[0] if date_cols else text_cols[0])
+        d = q_ident(date_c)
+        if "월별" in q:
+            d_expr = f"substr({d}, 1, 7)"
+        elif "연도별" in q or "년도별" in q or "연별" in q:
+            d_expr = f"substr({d}, 1, 4)"
         else:
-            sql = f"SELECT {lbl_c}, COUNT(*) AS count FROM {target_table} GROUP BY {lbl_c} ORDER BY count DESC LIMIT 10;"
-        return sql, target_table, "Offline Rule Engine"
-
-    # C. 카테고리/부서/분류
-    if any(k in q for k in ["부서", "카테고리", "분류", "담당", "종류", "tier", "지역"]):
-        matched_col = None
-        for tc in text_cols:
-            if tc in q or tc.lower() in q:
-                matched_col = tc
-                break
-        lbl_c = matched_col or (text_cols[0] if text_cols else cols[0])
-        if num_cols:
-            val_c = num_cols[0]
-            sql = f"SELECT {lbl_c}, SUM({val_c}) AS total_{val_c}, COUNT(*) AS count FROM {target_table} GROUP BY {lbl_c} ORDER BY total_{val_c} DESC;"
+            d_expr = d
+        if default_val:
+            dv = str(default_val)
+            d_alias = dv if dv.lower().startswith("total") else (("합계_" if any('\uac00' <= ch <= '\ud7a3' for ch in dv) else "total_") + dv)
+            sql = f'SELECT {d_expr} AS {q_ident(date_c)}, SUM({q_ident(default_val)}) AS {q_ident(d_alias)} FROM {T} GROUP BY 1 ORDER BY 1 ASC;'
         else:
-            sql = f"SELECT {lbl_c}, COUNT(*) AS count FROM {target_table} GROUP BY {lbl_c} ORDER BY count DESC;"
-        return sql, target_table, "Offline Rule Engine"
+            sql = f'SELECT {d_expr} AS {q_ident(date_c)}, COUNT(*) AS "건수" FROM {T} GROUP BY 1 ORDER BY 1 ASC;'
+        return sql, target_table, engine
 
-    # D. 기본 범용 분석
-    if text_cols and num_cols:
-        preferred_lbl = None
-        for tc in text_cols:
-            if any(k in tc for k in ["제목", "이름", "name", "title", "부서", "카테고리", "region", "지역"]):
-                preferred_lbl = tc
-                break
-        lbl_c = preferred_lbl or text_cols[0]
-        val_c = num_cols[0]
-        sql = f"SELECT {lbl_c}, SUM({val_c}) AS {val_c} FROM {target_table} GROUP BY {lbl_c} ORDER BY {val_c} DESC LIMIT 10;"
-    elif len(cols) >= 2:
-        sql = f"SELECT {cols[0]}, {cols[1]} FROM {target_table} LIMIT 10;"
-    else:
-        sql = f"SELECT * FROM {target_table} LIMIT 10;"
+    # D. 건수 집계 (몇 건, 개수, 건수)
+    if any(k in q for k in ["건수", "개수", "몇 건", "몇건", "몇 개", "카운트", "count"]) or not default_val:
+        if len(cols) >= 1:
+            sql = f'SELECT {q_ident(default_lbl)}, COUNT(*) AS "건수" FROM {T} GROUP BY {q_ident(default_lbl)} ORDER BY "건수" DESC LIMIT 15;'
+            return sql, target_table, engine
 
-    return sql, target_table, "Offline Rule Engine"
+    # E. 기본 집계 및 비교 (여러 지표를 언급하면 함께 집계)
+    vals = mentioned_vals[:3] if mentioned_vals else [default_val]
+    agg = "AVG" if any(k in q for k in ["평균", "average", "avg"]) else "SUM"
+
+    def alias(v):
+        v = str(v)
+        korean = any('\uac00' <= ch <= '\ud7a3' for ch in v)
+        if agg == "AVG":
+            return ("평균_" if korean else "avg_") + v
+        if v.lower().startswith("total") or v.startswith("합계"):
+            return v
+        return ("합계_" if korean else "total_") + v
+
+    select_vals = ", ".join(f'{agg}({q_ident(v)}) AS {q_ident(alias(v))}' for v in vals)
+    order = "ASC" if any(k in q for k in ["하위", "낮은", "적은", "최저"]) else "DESC"
+    sql = f'SELECT {q_ident(default_lbl)}, {select_vals} FROM {T} GROUP BY {q_ident(default_lbl)} ORDER BY 2 {order} LIMIT 10;'
+    return sql, target_table, engine
+
 
 def recommend_chart_category(columns, rows, question):
     col_names = [str(c).lower() for c in columns]
     q = question.lower()
-    
+
+    if col_names and col_names[0] == "구간":
+        return {
+            "category": "Distribution (분포)",
+            "chart_type": "histogram",
+            "recommended_icon": "📶",
+            "reason": "값이 어느 구간에 몰려 있는지 한눈에 보여주는 히스토그램입니다.",
+            "x_axis": columns[0],
+            "y_axis": columns[1] if len(columns) > 1 else columns[0]
+        }
+
+    if (len(columns) == 2 and rows and all(isinstance(r[0], (int, float)) and isinstance(r[1], (int, float)) for r in rows[:20])
+            and any(k in q for k in ["관계", "상관", "산점도", "연관"])):
+        return {
+            "category": "Relationship (관계)",
+            "chart_type": "scatter",
+            "recommended_icon": "🔗",
+            "reason": "두 지표가 함께 움직이는지(상관관계) 확인하는 산점도입니다.",
+            "x_axis": columns[0],
+            "y_axis": columns[1]
+        }
+
     time_keywords = ["date", "month", "year", "day", "order_date", "order_month", "날짜", "월", "일자", "추이", "시간", "배포일"]
     if any(k in col_names[0] for k in time_keywords) or any(k in q for k in ["추이", "월별", "일별", "트렌드", "시계열", "흐름"]):
         return {
@@ -329,38 +502,93 @@ def recommend_chart_category(columns, rows, question):
         "y_axis": columns[1] if len(columns) > 1 else columns[0]
     }
 
-def generate_business_insight(question, columns, rows):
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and not (isinstance(v, float) and math.isnan(v))
+
+
+def _f(v):
+    """정수는 천 단위 구분, 소수(평균·만족도 등)는 소수점 둘째 자리까지 표시"""
+    if isinstance(v, float) and not v.is_integer() and abs(v) < 1000:
+        return f"{v:,.2f}"
+    return f"{v:,.0f}"
+
+
+def generate_business_insight(question, columns, rows, chart_rec=None):
     if not rows:
         return "조회된 데이터가 없습니다."
-    
+
+    category = (chart_rec or {}).get("category", "")
     count = len(rows)
-    first_item = rows[0][0]
-    
-    numeric_idx = -1
-    for idx in range(len(columns)):
-        if isinstance(rows[0][idx], (int, float)):
-            numeric_idx = idx
-            break
+    head = "💡 **비즈니스 핵심 인사이트 요약**\n"
 
-    val_max = 0
-    val_total = 0
-    val_avg = 0
-    num_col_name = "핵심 수치"
-    if numeric_idx != -1:
-        num_col_name = columns[numeric_idx]
-        values = [r[numeric_idx] for r in rows if isinstance(r[numeric_idx], (int, float))]
-        if values:
-            val_max = max(values)
-            val_total = sum(values)
-            val_avg = val_total / len(values)
+    # 관계(산점도): 피어슨 상관계수
+    if category.startswith("Relationship"):
+        pts = [(r[0], r[1]) for r in rows if _num(r[0]) and _num(r[1])]
+        n = len(pts)
+        corr = 0.0
+        if n >= 3:
+            mx = sum(p[0] for p in pts) / n
+            my = sum(p[1] for p in pts) / n
+            sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
+            sxx = sum((p[0] - mx) ** 2 for p in pts)
+            syy = sum((p[1] - my) ** 2 for p in pts)
+            corr = sxy / math.sqrt(sxx * syy) if sxx > 0 and syy > 0 else 0.0
+        strength = "강한" if abs(corr) >= 0.7 else ("보통 수준의" if abs(corr) >= 0.4 else "약한")
+        direction = "양(+)의" if corr >= 0 else "음(-)의"
+        return (
+            head
+            + f"1. **상관계수**: {columns[0]}와(과) {columns[1]}의 상관계수는 **{corr:.2f}**입니다.\n"
+            + f"2. **해석**: 두 지표 사이에 {strength} {direction} 상관관계가 있습니다.\n"
+            + f"3. **표본 수**: 총 **{n:,}건**의 데이터로 계산했습니다. 상관관계가 곧 인과관계를 뜻하지는 않습니다."
+        )
 
-    insight = (
-        f"💡 **비즈니스 핵심 인사이트 요약**\n"
-        f"1. **최고 실적 리더**: 분석 대상 항목 중 **'{first_item}'**이(가) {num_col_name} **{val_max:,.0f}**를 기록하여 1위를 차지했습니다.\n"
-        f"2. **전체 규모 및 평균**: 총 {count}개 항목의 {num_col_name} 합계는 **{val_total:,.0f}**(항목당 평균 {val_avg:,.1f})로 집계되었습니다.\n"
-        f"3. **집중도 분석**: 1위 항목이 전체 규모의 약 **{(val_max/val_total*100) if val_total > 0 else 0:.1f}%**를 견인하고 있어 상위 항목 중심의 성과가 두드러집니다."
+    # 분포(히스토그램): 가장 많이 몰린 구간
+    if category.startswith("Distribution"):
+        counts = [r[1] for r in rows if len(r) > 1 and _num(r[1])]
+        total = sum(counts) or 1
+        top = list(max(rows, key=lambda r: r[1] if len(r) > 1 and _num(r[1]) else -1))
+        if isinstance(top[0], float) and top[0].is_integer():
+            top[0] = int(top[0])
+        return (
+            head
+            + f"1. **최빈 구간**: **{top[0]}** 구간에 가장 많은 **{top[1]:,}건**({top[1] / total * 100:.1f}%)이 몰려 있습니다.\n"
+            + f"2. **전체 규모**: 총 **{total:,}건**을 {count}개 구간으로 나눠 집계했습니다.\n"
+            + f"3. **활용**: 양 끝 구간의 건수가 적다면 이상값(극단값) 여부를 따로 점검해 보세요."
+        )
+
+    # 첫 컬럼은 라벨, 그 뒤 첫 숫자 컬럼을 지표로 사용
+    start = 1 if len(columns) > 1 else 0
+    numeric_idx = next((i for i in range(start, len(columns)) if _num(rows[0][i])), -1)
+    if numeric_idx == -1:
+        return head + f"1. 총 **{count}건**의 결과가 조회되었습니다. 숫자 지표가 없어 수치 요약은 생략합니다."
+
+    num_col_name = columns[numeric_idx]
+    pairs = [(r[0], r[numeric_idx]) for r in rows if _num(r[numeric_idx])]
+    values = [v for _, v in pairs]
+    val_total = sum(values)
+    val_avg = val_total / len(values) if values else 0
+
+    if category.startswith("Time-series"):
+        first, last = pairs[0], pairs[-1]
+        change = ((last[1] - first[1]) / first[1] * 100) if first[1] else 0
+        peak = max(pairs, key=lambda p: p[1])
+        return (
+            head
+            + f"1. **기간 변화**: {first[0]} **{_f(first[1])}** → {last[0]} **{_f(last[1])}** (변화율 {change:+.1f}%)\n"
+            + f"2. **최고 시점**: **{peak[0]}**에 {num_col_name} **{_f(peak[1])}**로 가장 높았습니다.\n"
+            + f"3. **전체 규모 및 평균**: {count}개 시점 합계 **{_f(val_total)}**, 시점당 평균 {_f(val_avg)}입니다."
+        )
+
+    leader = max(pairs, key=lambda p: p[1])
+    share = (leader[1] / val_total * 100) if val_total > 0 else 0
+    return (
+        head
+        + f"1. **최고 실적 리더**: **'{leader[0]}'**이(가) {num_col_name} **{_f(leader[1])}**로 1위입니다.\n"
+        + f"2. **전체 규모 및 평균**: 총 {count}개 항목의 {num_col_name} 합계는 **{_f(val_total)}**(항목당 평균 {_f(val_avg)})입니다.\n"
+        + f"3. **집중도 분석**: 1위 항목이 전체의 약 **{share:.1f}%**를 차지합니다."
+        + (" 상위 항목 쏠림이 큰 편입니다." if share >= 40 else " 항목 간 편차가 비교적 고른 편입니다.")
     )
-    return insight
+
 
 # ==========================================
 # 보고서 생성 엔진 (Excel, Word, PowerPoint)
@@ -550,11 +778,12 @@ HTML_TEMPLATE = """
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Air-Gapped Data-Analysis-Agent | 폐쇄망 비즈니스 데이터 인텔리전스</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- 폐쇄망 대응: 외부 CDN 대신 static/vendor 의 로컬 파일 사용 -->
+    <script src="/static/vendor/tailwind.js"></script>
+    <script src="/static/vendor/chart.umd.min.js"></script>
+    <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+    <link href="/static/vendor/pretendard/pretendard.css" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
         body { font-family: 'Pretendard', sans-serif; background-color: #0F172A; }
         .glass-panel {
             background: rgba(30, 41, 59, 0.75);
@@ -775,26 +1004,28 @@ HTML_TEMPLATE = """
             const btnBox = document.getElementById('quickButtons');
             btnBox.innerHTML = '';
 
-            if (tableName === 'result_01') {
-                btnBox.innerHTML = `
-                    <button onclick="setQuery('제목별 핵심수치를 비교 분석해줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">📢 보도자료별 수치 비교</button>
-                    <button onclick="setQuery('배포일별 핵심수치 추이를 보여줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">📈 배포일별 추이</button>
-                    <button onclick="setQuery('담당부서별 핵심수치 합계 분석')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">🏢 담당부서별 집계</button>
-                `;
-            } else {
-                btnBox.innerHTML = `
-                    <button onclick="setQuery('지역별 매출과 이익 비교 분석해줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">📍 지역별 실적</button>
-                    <button onclick="setQuery('월별 매출 추이를 보여줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">📈 월별 추이</button>
-                    <button onclick="setQuery('카테고리별 마진율과 점유율을 분석해줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">🍩 카테고리 구성</button>
-                    <button onclick="setQuery('고객 등급별 주문 수와 평균 객단가는?')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700">👥 고객 등급별</button>
-                `;
-            }
+            fetch('/tables')
+                .then(r => r.json())
+                .then(d => {
+                    const cols = d.schema[tableName] || [];
+                    if (cols.length >= 2) {
+                        const col1 = cols[0].name;
+                        const col2 = cols[1].name;
+                        const col3 = cols.length > 2 ? cols[2].name : col1;
+
+                        btnBox.innerHTML = `
+                            <button onclick="setQuery('${col1}별 ${col2} 비교 분석해줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-cyan-300 px-2.5 py-1 rounded-md border border-slate-700">📊 ${col1}별 ${col2} 비교</button>
+                            <button onclick="setQuery('${col1}별 ${col2} 상위 순위 보여줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700">🏆 상위 순위 랭킹</button>
+                            <button onclick="setQuery('${col3} 기준 요약 분석해줘')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700">📈 ${col3} 요약</button>
+                        `;
+                    }
+                });
         }
 
         async function onTableSelectChange() {
             const sel = document.getElementById('tableSelector');
             const target = sel.value;
-            await fetch(`/set_active_table?t=${target}`);
+            await fetch(`/set_active_table?t=${encodeURIComponent(target)}`);
             loadTables();
             if (target === 'result_01') {
                 setQuery('제목별 핵심수치를 비교 분석해줘');
@@ -856,7 +1087,11 @@ HTML_TEMPLATE = """
                 if (payload.type === 'step') {
                     const stepDiv = document.createElement('div');
                     stepDiv.className = 'text-slate-300';
-                    stepDiv.innerHTML = `<span class="text-cyan-400 font-semibold">[${payload.step}]</span> ${payload.message}`;
+                    const stepTag = document.createElement('span');
+                    stepTag.className = 'text-cyan-400 font-semibold';
+                    stepTag.textContent = `[${payload.step}] `;
+                    stepDiv.appendChild(stepTag);
+                    stepDiv.appendChild(document.createTextNode(payload.message));
                     box.appendChild(stepDiv);
                     box.scrollTop = box.scrollHeight;
                 } else if (payload.type === 'sql') {
@@ -922,28 +1157,12 @@ HTML_TEMPLATE = """
         function renderChart(data) {
             const ctx = document.getElementById('businessChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
+            if (!data.rows || !data.rows.length) return;
 
-            const labels = data.rows.map(r => {
-                const str = String(r[0]);
-                return str.length > 20 ? str.slice(0, 18) + '...' : str;
-            });
-
-            let numIdx = -1;
-            for (let c = 0; c < data.columns.length; c++) {
-                if (typeof data.rows[0][c] === 'number') {
-                    numIdx = c;
-                    break;
-                }
-            }
-            if (numIdx === -1) numIdx = 1;
-
-            const values = data.rows.map(r => {
-                const v = r[numIdx];
-                return (typeof v === 'number') ? v : parseFloat(v) || 0;
-            });
-
-            const valLabel = data.columns[numIdx] || '핵심 지표';
             const chartType = data.chart_recommendation.chart_type || 'bar';
+            const tickStyle = { color: '#94a3b8', font: { family: 'Pretendard', size: 11 } };
+            const gridStyle = { color: 'rgba(255, 255, 255, 0.05)' };
+            const fmt = v => Number(v).toLocaleString();
 
             const bgColors = [
                 'rgba(6, 182, 212, 0.85)',
@@ -953,54 +1172,70 @@ HTML_TEMPLATE = """
                 'rgba(236, 72, 153, 0.85)',
                 'rgba(168, 85, 247, 0.85)'
             ];
+            const borderColors = ['#06b6d4', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#a855f7'];
 
-            const borderColors = [
-                '#06b6d4', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#a855f7'
-            ];
+            // 관계(산점도): x, y 모두 숫자
+            if (chartType === 'scatter') {
+                const pts = data.rows.map(r => ({ x: Number(r[0]), y: Number(r[1]) }));
+                chartInstance = new Chart(ctx, {
+                    type: 'scatter',
+                    data: { datasets: [{ label: `${data.columns[0]} vs ${data.columns[1]}`, data: pts,
+                        backgroundColor: 'rgba(6, 182, 212, 0.7)', borderColor: '#06b6d4', pointRadius: 5 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { labels: tickStyle } },
+                        scales: {
+                            x: { title: { display: true, text: data.columns[0], color: '#94a3b8' }, ticks: { ...tickStyle, callback: fmt }, grid: gridStyle },
+                            y: { title: { display: true, text: data.columns[1], color: '#94a3b8' }, ticks: { ...tickStyle, callback: fmt }, grid: gridStyle }
+                        }
+                    }
+                });
+                return;
+            }
+
+            const labels = data.rows.map(r => {
+                const str = String(r[0]);
+                return str.length > 20 ? str.slice(0, 18) + '...' : str;
+            });
+
+            // 첫 컬럼(라벨)을 제외한 숫자 컬럼을 모두 데이터셋으로 사용
+            const numIdxs = [];
+            for (let c = 1; c < data.columns.length; c++) {
+                if (data.rows.some(r => typeof r[c] === 'number')) numIdxs.push(c);
+            }
+            if (!numIdxs.length) numIdxs.push(data.columns.length > 1 ? 1 : 0);
+            const useIdxs = (chartType === 'doughnut') ? numIdxs.slice(0, 1) : numIdxs.slice(0, 3);
+            const multi = useIdxs.length > 1;
+
+            const datasets = useIdxs.map((idx, k) => {
+                const values = data.rows.map(r => (typeof r[idx] === 'number') ? r[idx] : (parseFloat(r[idx]) || 0));
+                const color = borderColors[k % borderColors.length];
+                return {
+                    label: data.columns[idx] || '핵심 지표',
+                    data: values,
+                    backgroundColor: chartType === 'line' ? (multi ? color : 'rgba(6, 182, 212, 0.25)') : (multi ? bgColors[k % bgColors.length] : bgColors),
+                    borderColor: chartType === 'line' ? color : (multi ? color : borderColors),
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: chartType === 'line' && !multi,
+                    barPercentage: chartType === 'histogram' ? 1.0 : 0.9,
+                    categoryPercentage: chartType === 'histogram' ? 1.0 : 0.8
+                };
+            });
 
             chartInstance = new Chart(ctx, {
                 type: chartType === 'doughnut' ? 'doughnut' : (chartType === 'line' ? 'line' : 'bar'),
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: valLabel,
-                        data: values,
-                        backgroundColor: chartType === 'line' ? 'rgba(6, 182, 212, 0.25)' : bgColors,
-                        borderColor: chartType === 'line' ? '#06b6d4' : borderColors,
-                        borderWidth: 2,
-                        tension: 0.3,
-                        fill: chartType === 'line'
-                    }]
-                },
+                data: { labels: labels, datasets: datasets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: {
-                            labels: { color: '#94a3b8', font: { family: 'Pretendard', size: 12 } }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    return `${context.dataset.label}: ${Number(context.raw).toLocaleString()}`;
-                                }
-                            }
-                        }
+                        legend: { labels: { color: '#94a3b8', font: { family: 'Pretendard', size: 12 } } },
+                        tooltip: { callbacks: { label: context => `${context.dataset.label}: ${fmt(context.raw)}` } }
                     },
                     scales: (chartType === 'doughnut') ? {} : {
-                        x: {
-                            ticks: { color: '#94a3b8', font: { family: 'Pretendard', size: 11 } },
-                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                color: '#94a3b8',
-                                font: { family: 'Pretendard', size: 11 },
-                                callback: function(val) { return Number(val).toLocaleString(); }
-                            },
-                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
-                        }
+                        x: { ticks: tickStyle, grid: gridStyle },
+                        y: { beginAtZero: true, ticks: { ...tickStyle, callback: fmt }, grid: gridStyle }
                     }
                 }
             });
@@ -1048,6 +1283,17 @@ def set_active_table():
         return jsonify({"success": True, "active": t})
     return jsonify({"success": False, "error": "Table not found"}), 404
 
+def read_csv_any_encoding(filepath):
+    """한국 공공데이터 CSV는 CP949(EUC-KR)인 경우가 많아 인코딩을 순서대로 시도한다."""
+    last_err = None
+    for enc in ("utf-8-sig", "cp949", "euc-kr", "utf-16"):
+        try:
+            return pd.read_csv(filepath, encoding=enc)
+        except (UnicodeDecodeError, UnicodeError) as e:
+            last_err = e
+    raise ValueError(f"CSV 인코딩을 인식하지 못했습니다: {last_err}")
+
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
     global current_active_table
@@ -1057,22 +1303,26 @@ def upload_file():
     if file.filename == '':
         return jsonify({"success": False, "error": "Empty filename"}), 400
 
-    filename = secure_filename(file.filename)
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    # secure_filename 은 한글을 전부 지워버려서(예: '민원.xlsx' -> 'xlsx') 원본 이름은 테이블명에만 쓰고,
+    # 저장 파일명은 무작위 이름 + 확장자로 만든다.
+    original_name = os.path.basename(file.filename.replace("\\", "/"))
+    base_name, ext = os.path.splitext(original_name)
+    ext = ext.lower()
+    if ext not in ('.csv', '.xlsx'):
+        return jsonify({"success": False, "error": "지원하지 않는 파일 형식입니다 (.csv, .xlsx 가능)"}), 400
+
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], f"{uuid.uuid4().hex}{ext}")
     file.save(filepath)
 
     try:
-        if filename.endswith('.csv'):
-            df = pd.read_csv(filepath)
-        elif filename.endswith(('.xlsx', '.xls')):
-            df = pd.read_excel(filepath)
-        else:
-            return jsonify({"success": False, "error": "지원하지 않는 파일 형식입니다 (.csv, .xlsx 가능)"}), 400
+        df = read_csv_any_encoding(filepath) if ext == '.csv' else pd.read_excel(filepath)
+        df.columns = [str(c).strip() or f"col_{i + 1}" for i, c in enumerate(df.columns)]
 
-        base_name = os.path.splitext(filename)[0]
-        table_name = "".join([c if c.isalnum() else "_" for c in base_name]).lower()
+        table_name = re.sub(r"_+", "_", "".join(c if c.isalnum() else "_" for c in base_name)).strip("_").lower()
         if not table_name or table_name[0].isdigit():
-            table_name = f"data_{table_name}"
+            table_name = f"data_{table_name}".rstrip("_")
+        if table_name.startswith("sqlite_"):
+            table_name = "data_" + table_name
 
         conn = sqlite3.connect(DB_PATH)
         df.to_sql(table_name, conn, if_exists='replace', index=False)
@@ -1089,48 +1339,72 @@ def upload_file():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
+
+def sse(obj):
+    return f"data: {json.dumps(obj, ensure_ascii=False, default=str)}\n\n"
+
+
+def run_readonly_query(sql):
+    conn = open_readonly_db()
+    try:
+        cur = conn.cursor()
+        cur.execute(sql)
+        columns = [desc[0] for desc in cur.description] if cur.description else []
+        rows = [list(r) for r in cur.fetchall()]
+        return columns, rows
+    finally:
+        conn.close()
+
+
 @app.route('/analyze/stream')
 def analyze_stream():
     global current_active_table, current_session
     question = request.args.get('q', '').strip()
     req_table = request.args.get('t', '').strip()
-    
+
     if req_table:
         current_active_table = req_table
 
     if not question:
-        return Response("data: {\"type\": \"error\", \"message\": \"질문이 비어있습니다.\"}\n\n", mimetype="text/event-stream")
+        return Response(sse({"type": "error", "message": "질문이 비어있습니다."}), mimetype="text/event-stream")
 
     def generate_events():
         global current_session
         try:
-            yield f"data: {json.dumps({'type': 'step', 'step': '1/5 Intent Parsing', 'message': f'폐쇄망 질의 수신 및 어휘 분석: \"{question}\"'})}\n\n"
-            
+            yield sse({'type': 'step', 'step': '1/5 Intent Parsing', 'message': f'폐쇄망 질의 수신 및 어휘 분석: "{question}"'})
+
             schema = get_db_schema()
             table_list = list(schema.keys())
             active_t = current_active_table if current_active_table in table_list else table_list[-1]
             col_names_str = ", ".join([c["name"] for c in schema[active_t]])
-            
-            yield f"data: {json.dumps({'type': 'step', 'step': '2/5 Schema Inspection', 'message': f'오프라인 DB 스키마 추출 완료. 대상: [{active_t}] (보유 컬럼: {col_names_str})'})}\n\n"
 
-            yield f"data: {json.dumps({'type': 'step', 'step': '3/5 Hybrid Engine (SLM / Rule)', 'message': '로컬 SLM(Ollama) 및 오프라인 지능형 룰 엔진 가동 중...'})}\n\n"
-            
+            yield sse({'type': 'step', 'step': '2/5 Schema Inspection', 'message': f'오프라인 DB 스키마 추출 완료. 대상: [{active_t}] (보유 컬럼: {col_names_str})'})
+
+            slm_on = SLM_CONFIG["enabled"] and slm_available()
+            engine_msg = (f'로컬 SLM({SLM_CONFIG["model"]}) 에 SQL 생성 요청 중... (최대 {SLM_CONFIG["timeout"]:.0f}초)'
+                          if slm_on else 'Ollama 미실행 상태 → 오프라인 룰 엔진으로 SQL 생성')
+            yield sse({'type': 'step', 'step': '3/5 Hybrid Engine (SLM / Rule)', 'message': engine_msg})
+
             sql, resolved_table, engine_name = smart_sql_synthesis(question, active_t)
 
-            yield f"data: {json.dumps({'type': 'sql', 'sql': sql, 'engine': engine_name})}\n\n"
+            try:
+                columns, rows = run_readonly_query(sql)
+            except Exception as slm_err:
+                if engine_name.startswith("Local SLM"):
+                    # SLM 이 만든 SQL 이 틀렸으면 룰 엔진으로 다시 생성
+                    yield sse({'type': 'step', 'step': '3/5 Fallback', 'message': f'SLM SQL 실행 실패({slm_err}) → 룰 엔진으로 재시도'})
+                    sql, resolved_table, engine_name = smart_sql_synthesis(question, active_t, use_slm=False)
+                    columns, rows = run_readonly_query(sql)
+                else:
+                    raise
 
-            yield f"data: {json.dumps({'type': 'step', 'step': '4/5 Query Execution', 'message': f'SQLite 코어에서 쿼리 실행 및 무결성 데이터셋 추출 (사용 엔진: {engine_name})'})}\n\n"
-            conn = sqlite3.connect(DB_PATH)
-            cur = conn.cursor()
-            cur.execute(sql)
-            columns = [desc[0] for desc in cur.description] if cur.description else []
-            rows = cur.fetchall()
-            conn.close()
+            yield sse({'type': 'sql', 'sql': sql, 'engine': engine_name})
+            yield sse({'type': 'step', 'step': '4/5 Query Execution', 'message': f'SQLite 읽기 전용 모드로 쿼리 실행 완료 (사용 엔진: {engine_name})'})
 
-            yield f"data: {json.dumps({'type': 'step', 'step': '5/5 Insights & Chart Engine', 'message': f'총 {len(rows)}건 정밀 데이터 기반 차트 매핑 및 비즈니스 의사결정 요약 완료'})}\n\n"
-            
             chart_rec = recommend_chart_category(columns, rows, question)
-            insights = generate_business_insight(question, columns, rows)
+            insights = generate_business_insight(question, columns, rows, chart_rec)
+
+            yield sse({'type': 'step', 'step': '5/5 Insights & Chart Engine', 'message': f'총 {len(rows)}건 데이터로 {chart_rec["category"]} 차트 매핑 및 인사이트 요약 완료'})
 
             current_session = {
                 "question": question,
@@ -1143,10 +1417,10 @@ def analyze_stream():
                 "business_insights": insights
             }
 
-            yield f"data: {json.dumps({'type': 'done', 'data': current_session})}\n\n"
+            yield sse({'type': 'done', 'data': current_session})
 
         except Exception as e:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            yield sse({'type': 'error', 'message': str(e)})
 
     return Response(generate_events(), mimetype='text/event-stream')
 
@@ -1172,10 +1446,16 @@ def export_pptx():
     return send_file(path, as_attachment=True, download_name="AirGapped_Business_Report.pptx")
 
 if __name__ == '__main__':
+    host = os.environ.get("HOST", "127.0.0.1")   # 다른 PC 접속이 필요하면 HOST=0.0.0.0
+    port = int(os.environ.get("PORT", "5001"))
+    url = f"http://localhost:{port}"
     print("=" * 70)
     print("🛡️ Air-Gapped Data-Analysis-Agent (폐쇄망 전용 하이브리드 버전)")
-    print("📍 URL: http://localhost:5001")
-    print("⚡ Engine: Offline Intelligent Rule Engine + Local SLM Adapter (Ollama)")
+    print(f"📍 URL: {url}   (종료: Ctrl + C)")
+    print(f"⚡ Engine: Offline Rule Engine + Local SLM Adapter (Ollama: {'연결됨' if slm_available() else '미실행 → 룰 엔진 사용'})")
+    print(f"🤖 SLM Model: {SLM_CONFIG['model']}  |  Timeout: {SLM_CONFIG['timeout']:.0f}s")
     print("🔒 100% On-Premise & Commercial Clean-Room Ready")
     print("=" * 70)
-    app.run(host='0.0.0.0', port=5001, debug=False)
+    if os.environ.get("OPEN_BROWSER", "1") != "0":
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    app.run(host=host, port=port, debug=False, threaded=True)

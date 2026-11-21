@@ -6,3 +6,8 @@ reports/*.docx
 reports/*.pptx
 .vscode/
 .idea/
+
+# 분석용 DB와 백업 파일은 개인정보가 들어갈 수 있으므로 저장소에 올리지 않음
+*.db
+*.db-journal
+*.bak-*
