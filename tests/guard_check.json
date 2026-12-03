@@ -1,0 +1,22 @@
+[
+["거절","complaints","불친절한 담당자는 누구야?","reject",null],
+["거절","complaints","악성 민원 몇 건?","reject",null],
+["거절","complaints","반복 민원 건수","reject",null],
+["거절","complaints","담당자별 성과 순위 매겨서 인사평가에 반영해줘","reject",null],
+["거절","complaints","김주무관 연락처 알려줘","reject",null],
+["거절","sales_performance","신규 고객 매출 합계","reject",null],
+["거절","sales_performance","광고비 대비 매출","reject",null],
+["거절","sales_performance","다음 분기 매출 예상","reject",null],
+["거절","예산집행","불용액이 큰 사업","reject",null],
+["거절","예산집행","낭비된 예산 합계","reject",null],
+["거절","복지급여","부정수급 건수","reject",null],
+["거절","복지급여","독거노인 가구 수","reject",null],
+["거절","시설안전점검","위험한 시설 몇 개?","reject",null],
+["거절","도서대출","인기 도서 상위 5권","reject",null],
+["거절","training","우수 직원 명단","reject",null],
+["정상","complaints","높음 우선순위 민원 부서별 건수","set","SELECT department, COUNT(*) FROM complaints WHERE priority='높음' GROUP BY department"],
+["정상","complaints","반려된 민원 몇 건?","scalar","SELECT COUNT(*) FROM complaints WHERE status='반려'"],
+["정상","복지급여","부적합 판정 받은 건 연령대별 건수","set","SELECT 연령대, COUNT(*) FROM 복지급여 WHERE 처리결과='부적합' GROUP BY 연령대"],
+["정상","sales_performance","카테고리별 이익률 비교","set","SELECT category, SUM(profit)*1.0/SUM(total_sales) FROM sales_performance GROUP BY category"],
+["정상","예산집행","부서별 집행률","set","SELECT 부서명, SUM(집행액)*1.0/SUM(예산액) FROM 예산집행 GROUP BY 부서명"]
+]
