@@ -1,8 +1,10 @@
+wheels/
+models/
 __pycache__/
 *.pyc
+logs/
+learned_lexicon.json
+*.bak*
+.DS_Store
+reports/
 uploads/
-reports/*.xlsx
-reports/*.docx
-reports/*.pptx
-.vscode/
-.idea/

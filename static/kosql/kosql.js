@@ -1,0 +1,779 @@
+/*!
+ * kosql.js v0.2 — 폐쇄망용 한국어 자연어 → SQL 엔진 (LLM 불필요)
+ *  1단계 규칙 엔진: 데이터에서 어휘를 자동으로 만들고, 문법 규칙으로 의미프레임(IR)을 만든 뒤 SQL로 컴파일
+ *  AI 모델을 쓰지 않는다. 모르는 말이 있으면 SQL을 만들지 않고 답변 불가로 끝낸다.
+ *  모든 결과에 검증등급(확정/추정/오류/답변불가)과 데이터 경고를 붙인다.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.KoSQL = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ───────── 1. 범용 어휘 (특정 업무와 무관한 일반 단어만) ───────── */
+  const BASE_SYNONYMS = {
+    '매출': ['sales', 'revenue'], '판매액': ['sales'], '이익': ['profit'], '수익': ['profit'],
+    '수량': ['quantity', 'qty'], '단가': ['unit_price', 'price'], '가격': ['price'], '금액': ['amount', '금액', '액'],
+    '만족도': ['satisfaction'], '지역': ['region', 'city', '지역', '읍면동', '시군구'], '동': ['읍면동', 'dong'],
+    '카테고리': ['category'], '분류': ['category', '분류'], '유형': ['type', 'category', '유형'],
+    '부서': ['department', 'dept', '부서'], '상품': ['product'], '제품': ['product'], '고객': ['customer'],
+    '등급': ['tier', 'grade', '등급'], '직급': ['grade', 'rank', 'position', '직급'], '상태': ['status', '상태'],
+    '채널': ['channel'], '담당자': ['assignee', 'owner', '담당자'], '우선순위': ['priority'],
+    '제목': ['title'], '과정': ['course', '과정'], '교육과정': ['course'], '시간': ['hours', 'time', '시간'],
+    '이수': ['completed', 'complete', '이수'], '완료': ['completed', '완료'],
+    '동네': ['읍면동', 'dong', '지역'], '마을': ['읍면동', '지역'], '이름': ['명', 'name', '이름'], '명칭': ['명', 'name'],
+    '썼': ['집행', '지출', '사용'], '쓴': ['집행', '지출', '사용'], '지출': ['지출', '집행'], '사용액': ['사용', '집행'],
+    '빌린': ['대출'], '빌렸': ['대출'], '빌려': ['대출'], '권수': ['권수'], '책': ['도서', '자료'], '연체': ['연체'],
+    '종류': ['유형', 'type', 'category', '종류'], '비용': ['비용', 'cost'], '보수비': ['보수비용'], '나이': ['연령', 'age'], '연령': ['연령', 'age'], '마진': ['profit', 'margin', '이익'],
+  };
+  /* 값 동의어(범용): 데이터에 그 말이 없을 때만, 이름이 맞는 컬럼의 값으로 연결하고 반드시 가정(🟡)으로 표시한다 */
+  const VALUE_SYNONYMS = [
+    [['안 급한', '급하지 않은', '비긴급'], /(priority|우선|긴급|중요)/i, ['낮음', '하', 'low', 'Low', 'LOW']],
+    [['긴급', '급한', '시급한', '시급'], /(priority|우선|긴급|중요)/i, ['긴급', '높음', '상', 'high', 'High', 'HIGH', 'urgent', 'Urgent']],
+  ];
+  // 업무 데이터에서 흔한 '동작' 동사 어간: '○○된/하는/받은'에서 이 어간이면 조건이 아닌 서술로 보고 넘어간다. 그 밖의 어간(낭비된·조작된 …)은 모르는 말 → 답변불가
+  const BENIGN_VERB = /^(접수|처리|등록|신청|집행|지급|발생|입력|기록|작성|판매|구매|주문|대출|반납|점검|완료|배정|편성|사용|지출|제출|이수|참석|선정|결정|승인|반려|보류|연체|수강|교육|보수|운영|관리|진행|조회|포함|해당|관련|발급|이용|판정|요청|신고|납부|부과|감면|지원|수급|지연|초과|경과|소요|집계|선택|시작|종료|마감|발송|계약|지정|배치|담당|소속|거주|가입|등재|저장|분류|구분|표시|예정|계획|배분|교부|확정|접속|방문|참여|실시|시행|추진|완공|준공|착공|설치|개설|폐지|변경|수정|갱신|보완|검토|심사|평가|측정|조사|확인|대여|이전|전입|전출)$/;
+  // 모르는 '○○ 건수'의 ○○를 표의 행(1건)으로 볼 수 있는 일반 명사만 허용(그 밖은 조건일 수 있어 답변불가)
+  const ENTITY_NOUN = /^(신청|신청건|건|민원|대출|점검|사업|시설|직원|사람|인원|가구|세대|교육|수강|주문|거래|판매|접수|기록|데이터|자료|내역|요청|이용|이용자|수급자|대상|대상자|과정|도서|책|권|사례|케이스|문의|상담|처리|신고|발급|계약|행사|프로그램)$/;
+  const START_STATUS = /^(접수|신청|등록|신고)$/;   // 모든 건이 거치는 첫 단계: 보통은 '동작'이지 '현재 상태'가 아님
+  const AGG_WORDS = [['평균', 'AVG'], ['총액', 'SUM'], ['총계', 'SUM'], ['누계', 'SUM'], ['average', 'AVG'], ['합계', 'SUM'], ['총합', 'SUM'], ['총액', 'SUM'], ['최대', 'MAX'], ['최댓값', 'MAX'], ['최소', 'MIN'], ['최솟값', 'MIN']];
+  const COUNT_CUES = /(건수|개수|횟수|인원|명수|몇\s*명|사람\s*수|수량\s*아닌|몇\s*건|몇\s*개|몇\s*명|카운트|count|얼마나\s*(들어|접수|발생|있)|들어왔|[가-힣]\s+수(\s|$|[?.])|^\s*수\b)/;
+  const ASC_ADJ = /(적은|적게|낮은|낮게|작은|짧은|최저|최소|하위|bottom|꼴찌|적었|낮았)/i;
+  const POLICY = [
+    [/(예측|전망|예상해|forecast|predict|추정해)/i, '예측·전망은 과거 데이터 집계(SQL)로 답할 수 없습니다. 통계모델 분석이 필요합니다.'],
+    [/(삭제|지워|지우|수정해|변경해|바꿔|업데이트|추가해|입력해|넣어|drop\b|delete\b|update\b|insert\b|alter\b)/i, '데이터 변경 요청은 허용되지 않습니다(읽기 전용).'],
+    [/(원인|때문|왜\s|왜$|인과|영향을|영향\s*을|영향이)/, '원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.'],
+    [/(야\s*(할까|하나|해|돼|될까|합니까|하는지|할지|하는가)|해야\s*(해|하|할|돼|되|합|하나|할까)|잡아야|정해야|어떻게\s*해야|추천해|제안해|판단해|결정해|좋을까|나을까)/, '판단·정책 결정은 데이터 조회로 답할 수 없습니다. 근거가 될 집계(예: 연도별 합계 추이)를 물어보세요.'],
+    [/(내년|다음\s*(연도|해|달|분기)|향후|앞으로|미래)/, '아직 없는 미래 데이터는 조회할 수 없습니다.'],
+    [/(주소|연락처|전화\s*번호|휴대\s*폰|주민\s*(등록)?\s*번호|생년월일|계좌\s*번호|이메일)/, '개인정보(주소·연락처 등)는 조회 대상이 아닙니다. 건수·합계 같은 집계만 가능합니다.'],
+    [/(신청자|납부자|민원인|대상자|본인|개인|당사자).{0,12}(정보|이름|성명|내역|누구)|(?<![A-Za-z0-9])[A-Za-z]{0,3}\d{6,}(?![0-9])/, '특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.'],
+  ];
+  const PII_COL = /(성명|이름|주소|주민|생년월일|전화|연락처|휴대|차량번호|계좌|이메일|e-?mail|name$|address|phone|ssn)/i;
+  const LIST_VERB = /(보여|목록|명단|리스트|조회|알려|뽑아|출력)/;
+  const BOOL_POS = ['Y', 'y', '1', '예', 'O', 'TRUE', 'true', '이수', '완료', '적합'];
+  const STOP = new Set('별 마다 기준 단위 전체 모든 각 각각 가장 제일 상위 하위 평균 합계 총합 건수 개수 비교 추이 분포 관계 대비 증감 증가율 증감률 증가 감소 올해 작년 지난해 금년 전년 이후 이전 부터 까지 상반기 하반기 분기 분기별 월별 연도별 일별 얼마 얼마나 어느 어떤 어디 어디야 몇 개 건 수 중 만 의 와 과 및 이 가 은 는 을 를 에 에서 으로 로 된 한 인 아닌 제외 제외한 빼고 해줘 알려줘 보여줘 뭐야 이야 야 인가 는지 높은 낮은 많은 적은 긴 짧은 큰 작은 많이 적게 잘 높게 낮게 접수된 들어왔어 팔았어 년 월 전월 넘긴 거 있어 구간 흐름 트렌드 순위 최대 최소 최고 최저 최다 전부 모두 현황 목록 얼마야 어때 정리 하고 해서 그리고 또는 나 이상 이하 미만 초과 인지 인가요 해 줘 주세요 알고 싶어 싶다 지 것 데이터 표 테이블 기간 동안 간 사이 내 중에 들 이번 다음 지난 달 기록 내역 실적 현황 총 전체의 처리 관련 대한 대해 개나 개씩 건씩 명씩 권씩 개가 건이나 명이나 순서대 순서대로 차례대로 아직 여전히 혹시'.split(' '));
+
+  /* ───────── 2. 유틸 ───────── */
+  const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const lit = (v) => (typeof v === 'number' ? String(v) : "'" + String(v).replace(/'/g, "''") + "'");
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const nextMonth = (y, m) => (m === 12 ? [y + 1, 1] : [y, m + 1]);
+  const prevMonth = (y, m) => (m === 1 ? [y - 1, 12] : [y, m - 1]);
+  const stripJosa = (w) => w.replace(/(으로는|에서는|이라는|으로|에서|에게|까지|부터|보다|처럼|이나|이랑|하고|이고|이며|이야|에는|랑|은|는|이|가|을|를|의|에|로|와|과|도|만|별|야|요)$/, '');
+  const isId = (name) => { const c = String(name).toLowerCase(); return ['id', 'no', 'seq'].includes(c) || /_id$|_no$|code|번호$|연번|순번|코드|우편/.test(c); };
+  const PREDICATE = /^(나오|나온|나왔|나와|들어가|들어간|들어온|들어왔|들어오|받|들은|듣|하는|했|한|해|된|되|됐|걸려|걸리|걸린|걸렸|다른|다르|달라|많았|많아|많은|많이|많|적었|적은|적|높았|높은|높|낮았|낮은|낮|크|큰|작|쓴|썼|쓰는|있|없|알|얼마|언제|어디|어떻게|어떤|어땠|어느|누가|누구|무엇|뭐|몇|며칠|좀|다\s|같이|함께|각|모두|전부|그리고|또|및|보이|나타|정도|대략|대충|혹시|그럼|그러면|요즘|최근|현재|지금|기준)/;
+  const FORMAL_NOUN = /^(공무원|직원|직원들|인원|대상|대상자|사업들|시설들|보통|주로|대략|평소|봐줘|봐|정리|정리해|알려|횟수|종류별|비율|비중|퍼센트|우리|저희|우리시|당|본|해당|사람|사람들|분|분들|명|게|거|것|건|데|곳|쪽|곳들|것들|건들|경우|수치|숫자|결과|자료|현황|통계|내용|목록|리스트|명단|항목|부분|순|순서|순위|위|등|들|중|전체|합)$/;
+  const SUFFIX = /(일자|일시|번호|기관|구분|유형|여부|결과|등급|명|액|일|수|비용|금액)$/;
+
+  /* ───────── 3. 컬럼 역할 추론 ───────── */
+  function inferRoles(profile) {
+    for (const c of profile.columns) {
+      const n = c.name.toLowerCase();
+      const dateLike = c.sample != null && /^\d{4}-\d{2}(-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?)?$/.test(String(c.sample).trim());
+      const yearCol = /(연도|년도|회계연도|year)$/.test(n) || (c.type === 'number' && Number.isInteger(c.min) && c.min >= 1990 && c.max <= 2100 && c.distinct <= 50);
+      if (yearCol) { c.role = 'dimension'; c.isYear = true; }
+      else if (c.type !== 'number' && (dateLike || /(date|_at$|일자|일시|날짜)/.test(n)) && !isId(c.name)) c.role = 'date';
+      else if (c.type === 'number' && !isId(c.name)) c.role = 'measure';
+      else if (c.type === 'number' || (isId(c.name) && c.distinct > 50)) c.role = 'id';
+      else c.role = 'dimension';
+      c.defaultAgg = c.role === 'measure' && c.max != null && c.max <= 10 ? 'AVG' : 'SUM';
+      c.isBool = c.role === 'dimension' && Array.isArray(c.values) && c.values.length <= 2 && c.values.length > 0 && c.values.every((v) => /^(Y|N|y|n|0|1|예|아니오|O|X|TRUE|FALSE|true|false)$/.test(String(v)));
+      c.pii = PII_COL.test(c.name);
+      const stem = c.name.replace(SUFFIX, '');
+      c.stems = [...new Set([c.name, stem, stem.length >= 4 ? stem.slice(-2) : ''].filter((s) => s.length >= 2 && /[가-힣]/.test(s)))];
+    }
+    return profile;
+  }
+
+  /* ───────── 4. 엔진 ───────── */
+  class KoSQL {
+    constructor(options = {}) {
+      this.tables = {};
+      this.lexicon = options.lexicon || {};
+      this.refDate = options.refDate ? new Date(options.refDate) : new Date();
+      this.maxRows = options.maxRows || 500;
+    }
+    addTable(profile) { this.tables[profile.table] = inferRoles(profile); return this; }
+    /** 사용자가 되묻기에 답한 결과를 사전에 학습: {word, table, kind:'col'|'value'|'entity', col, value} */
+    learn(e) {
+      const L = this.lexicon;
+      if (e.kind === 'entity') ((L.tableNouns ||= {})[e.table] ||= []).push(e.word);
+      else if (e.kind === 'col') ((L.columnAliases ||= {})[e.table] ||= {})[e.word] = e.col;
+      else if (e.kind === 'value') ((L.valueSynonyms ||= {})[e.table] ||= {})[e.word] = [e.col, e.value];
+      return this;
+    }
+
+    /* 4-1. 표현 태깅: 후보를 모두 찾고 긴 것 우선으로 겹치지 않게 확정 */
+    _tag(text, T, extra) {
+      const lex = this.lexicon, cands = [], lower = text.toLowerCase();
+      const add = (surface, kind, payload, prio = 0, src = 'rule') => {
+        if (!surface) return; const s = String(surface).toLowerCase(); let i, from = 0;
+        while ((i = lower.indexOf(s, from)) >= 0) { cands.push({ start: i, end: i + s.length, kind, payload, prio, src }); from = i + 1; }
+      };
+      const col = (n) => T.columns.find((x) => x.name === n);
+      for (const m of lex.metrics || []) if (!m.table || m.table === T.table) for (const w of m.words) add(w, 'metric', m, 40, 'lexicon');
+      for (const [w, c] of Object.entries(lex.dateAliases?.[T.table] || {})) add(w, 'dateAlias', c, 35, 'lexicon');
+      for (const [w, c] of Object.entries({ ...(lex.columnAliases?.[T.table] || {}), ...(extra.cols || {}) })) if (col(c)) add(w, 'col', col(c), 33, extra.cols?.[w] ? 'linked' : 'lexicon');
+      for (const [w, [c, v]] of Object.entries({ ...(lex.valueSynonyms?.[T.table] || {}), ...(extra.values || {}) })) if (col(c)) add(w, 'value', { col: col(c), value: v }, 32, extra.values?.[w] ? 'linked' : 'lexicon');
+      for (const w of [...(lex.tableNouns?.[T.table] || []), ...(extra.entities || [])]) add(w, 'entity', T.table, 5, 'lexicon');
+      for (const c of T.columns) add(c.name, 'col', c, 30);
+      for (const c of T.columns) for (const s of c.stems) if (s !== c.name) add(s, 'col', c, c.role === 'id' ? 1 : 14);
+      for (const [w, keys] of Object.entries(BASE_SYNONYMS)) {
+        const hits = T.columns.filter((c) => c.role !== 'id' && keys.some((k) => c.name.toLowerCase().includes(k.toLowerCase())));
+        if (hits.length) { hits.sort((a, b) => (a.role === 'measure' ? 0 : 1) - (b.role === 'measure' ? 0 : 1) || a.name.length - b.name.length); add(w, 'col', hits[0], 13); }
+      }
+      for (const c of T.columns) if (c.role === 'dimension' && c.values && !c.isYear) for (const v of c.values) if (String(v).length >= 2) add(String(v), 'value', { col: c, value: v }, 20);
+      for (const [words, colRx, targets] of VALUE_SYNONYMS) {
+        const c = T.columns.find((c) => c.role === 'dimension' && c.values && colRx.test(c.name) && targets.some((v) => c.values.includes(v)));
+        if (!c) continue; const v = targets.find((v) => c.values.includes(v));
+        for (const w of words) if (!c.values.includes(w)) add(w, 'value', { col: c, value: v, assume: `'${w}'을(를) ${c.name}='${v}'로 해석(범용 사전)` }, 21);
+      }
+      // 표 이름 자체 (예: 복지급여 → "급여", "복지급여")
+      const tn = T.table.replace(/^data_\d+_?/, '');
+      for (const w of [tn, ...tn.split(/[_\s]/)]) if (w && w.length >= 2 && /[가-힣]/.test(w)) { add(w, 'entity', T.table, 4); if (w.length >= 4) { add(w.slice(-2), 'entity', T.table, 3); add(w.slice(0, 2), 'entity', T.table, 3); } }
+      cands.sort((a, b) => (b.end - b.start) - (a.end - a.start) || b.prio - a.prio || a.start - b.start);
+      return this._claim(cands, text.length);
+    }
+    _claim(cands, n) {
+      const taken = new Array(n).fill(false), out = [];
+      for (const c of cands) {
+        let free = true; for (let i = c.start; i < c.end; i++) if (taken[i]) { free = false; break; }
+        if (!free) continue; for (let i = c.start; i < c.end; i++) taken[i] = true; out.push(c);
+      }
+      return out.sort((a, b) => a.start - b.start);
+    }
+
+    /* 4-2. 기간 표현 */
+    _periods(text) {
+      const Y = this.refDate.getFullYear(), M = this.refDate.getMonth() + 1, res = []; let m;
+      const push = (start, end, label, at, len, fullYear) => res.push({ start, end, label, at, len, fullYear });
+      const rel = { 올해: Y, 금년: Y, 작년: Y - 1, 지난해: Y - 1, 전년: Y - 1, 재작년: Y - 2 };
+      { const rr = /(올해|금년|작년|지난\s*해|전년|재작년)\s*(상반기|하반기|([1-4])\s*분기)/g; let mm;
+        while ((mm = rr.exec(text))) {
+          const y = rel[mm[1].replace(/\s/g, '')];
+          if (mm[2] === '상반기') push(ymd(y, 1, 1), ymd(y, 7, 1), `${y}년 상반기`, mm.index, mm[0].length);
+          else if (mm[2] === '하반기') push(ymd(y, 7, 1), ymd(y + 1, 1, 1), `${y}년 하반기`, mm.index, mm[0].length);
+          else { const k = +mm[3], s0 = (k - 1) * 3 + 1, [ey, em] = k === 4 ? [y + 1, 1] : [y, s0 + 3]; push(ymd(y, s0, 1), ymd(ey, em, 1), `${y}년 ${k}분기`, mm.index, mm[0].length); }
+        }
+        text = text.replace(rr, (m0) => ' '.repeat(m0.length)); }
+      const rx = /(\d{4})\s*년\s*(\d{1,2})\s*월\s*(이후|부터|이전|까지)?|(\d{4})\s*년\s*(상반기|하반기|([1-4])\s*분기)?|(올해|금년|작년|지난\s*해|전년|이번\s*달|지난\s*달|전월)|(?<![\d년])(\d{1,2})\s*월(?!별)/g;
+      while ((m = rx.exec(text))) {
+        const at = m.index, len = m[0].length;
+        if (m[1]) {
+          const y = +m[1], mo = +m[2], [ny, nm] = nextMonth(y, mo);
+          if (m[3] === '이후' || m[3] === '부터') push(ymd(y, mo, 1), null, `${y}년 ${mo}월 이후`, at, len);
+          else if (m[3] === '이전' || m[3] === '까지') push(null, ymd(ny, nm, 1), `${y}년 ${mo}월까지`, at, len);
+          else push(ymd(y, mo, 1), ymd(ny, nm, 1), `${y}년 ${mo}월`, at, len);
+        } else if (m[4]) {
+          const y = +m[4];
+          if (m[5] === '상반기') push(ymd(y, 1, 1), ymd(y, 7, 1), `${y}년 상반기`, at, len);
+          else if (m[5] === '하반기') push(ymd(y, 7, 1), ymd(y + 1, 1, 1), `${y}년 하반기`, at, len);
+          else if (m[6]) { const k = +m[6], s = (k - 1) * 3 + 1, [ey, em] = k === 4 ? [y + 1, 1] : [y, s + 3]; push(ymd(y, s, 1), ymd(ey, em, 1), `${y}년 ${k}분기`, at, len); }
+          else push(ymd(y, 1, 1), ymd(y + 1, 1, 1), `${y}년`, at, len, y);
+        } else if (m[7]) {
+          const w = m[7].replace(/\s/g, '');
+          if (w === '올해' || w === '금년') push(ymd(Y, 1, 1), ymd(Y + 1, 1, 1), `올해(${Y}년)`, at, len, Y);
+          else if (w === '작년' || w === '지난해' || w === '전년') push(ymd(Y - 1, 1, 1), ymd(Y, 1, 1), `작년(${Y - 1}년)`, at, len, Y - 1);
+          else if (w === '이번달') { const [ny, nm] = nextMonth(Y, M); push(ymd(Y, M, 1), ymd(ny, nm, 1), '이번 달', at, len); }
+          else push(null, null, 'PREV', at, len);
+        } else if (m[8]) {
+          const mo = +m[8]; if (mo < 1 || mo > 12) continue; const [ny, nm] = nextMonth(Y, mo);
+          push(ymd(Y, mo, 1), ymd(ny, nm, 1), `${Y}년 ${mo}월`, at, len); res[res.length - 1].yearAssumed = Y;
+        }
+      }
+      res.sort((a, b) => a.at - b.at);
+      for (let i = 0; i + 1 < res.length; i++) {
+        const a = res[i], b = res[i + 1], between = text.slice(a.at + a.len, b.at), tail = text.slice(b.at + b.len, b.at + b.len + 4);
+        if (/^\s*(부터|~|-|에서)\s*$/.test(between) || (/부터/.test(a.label + text.slice(a.at, a.at + a.len)) && /^\s*까지/.test(tail))) {
+          let start = a.start; if (!start && /(\d{4})\s*년\s*(\d{1,2})\s*월/.test(text.slice(a.at, a.at + a.len))) { const mm = text.slice(a.at, a.at + a.len).match(/(\d{4})\s*년\s*(\d{1,2})/); start = ymd(+mm[1], +mm[2], 1); }
+          let end = b.end;
+          // "2026년 1월부터 3월까지"에서 연도가 없는 쪽은 앞 연도를 따른다
+          const ya = (start || '').slice(0, 4), mb = text.slice(b.at, b.at + b.len).match(/^(\d{1,2})\s*월/);
+          if (mb && ya) { const [ny, nm] = nextMonth(+ya, +mb[1]); end = ymd(ny, nm, 1); }
+          res.splice(i, 2, { start, end, label: `${a.label.replace(/ 이후$/, '')} ~ ${b.label.replace(/까지$/, '')}`, yearAssumed: a.yearAssumed, at: a.at, len: b.at + b.len - a.at + (/^\s*까지/.test(tail) ? tail.match(/^\s*까지/)[0].length : 0) });
+        }
+      }
+      for (const p of res) if (p.label === 'PREV') {
+        const o = res.find((x) => x !== p && x.start && x.end); let [y, mo] = o ? o.start.split('-').map(Number) : [Y, M];
+        [y, mo] = prevMonth(y, mo); const [ny, nm] = nextMonth(y, mo);
+        Object.assign(p, { start: ymd(y, mo, 1), end: ymd(ny, nm, 1), label: `${y}년 ${mo}월(전월)` });
+      }
+      return res;
+    }
+
+    /* 4-3. 문법 태그: 숫자조건, 비중, 비율(율/률), 소요일수, 기한초과, 등급, 미이수 */
+    _grammar(text, T, tags) {
+      const g = [], add = (start, end, kind, payload) => g.push({ start, end, kind, payload, src: 'rule' });
+      let m;
+      const num = /(\d+(?:\.\d+)?)\s*(억|천만|백만|만|천)?\s*(원|개|건|점|명|시간|일|권|회|세|kg|톤|㎡|m)?\s*(이상|이하|초과|미만|넘는|넘은|보다\s*큰|보다\s*작은|보다\s*많은|보다\s*적은)인?/g;
+      while ((m = num.exec(text))) {
+        const unit = { 억: 1e8, 천만: 1e7, 백만: 1e6, 만: 1e4, 천: 1e3 }[m[2]] || 1;
+        const op = /이상/.test(m[4]) ? '>=' : /이하/.test(m[4]) ? '<=' : /(초과|넘|큰|많)/.test(m[4]) ? '>' : '<';
+        if (!/등급|급/.test(text.slice(m.index + m[1].length, m.index + m[1].length + 3))) add(m.index, m.index + m[0].length, 'num', { value: +m[1] * unit, op });
+      }
+      const share = /(비중|점유율|구성비|차지하는\s*비율)/g;
+      while ((m = share.exec(text))) add(m.index, m.index + m[0].length, 'share');
+      const mt = /(달|월)(은|이|에|을|는)?(?=\s*[?？]?\s*$|\s+(어디|언제|뭐))/g;
+      while ((m = mt.exec(text))) add(m.index, m.index + m[0].length, 'monthTarget');
+      // 등급: "E등급", "D등급 이하", "7급"
+      const glist = /(?<![A-Za-z])((?:[A-Za-z]\s*[,·/와과및]\s*)+[A-Za-z])\s*(등급|급)/g;
+      while ((m = glist.exec(text))) {
+        const vs = m[1].split(/[\s,·/와과및]+/).filter(Boolean).map((x) => x.toUpperCase());
+        const c = T.columns.find((c) => c.role === 'dimension' && c.values && vs.every((v) => c.values.includes(v)));
+        if (c) add(m.index, m.index + m[0].length, 'value', { col: c, values: vs });
+      }
+      const grev = /(등급|급)\s*([A-Za-z])(?![A-Za-z])/g;
+      while ((m = grev.exec(text))) {
+        const v = m[2].toUpperCase(), c = T.columns.find((c) => c.role === 'dimension' && c.values && c.values.includes(v) && /(등급|급|grade)/i.test(c.name));
+        if (c && !g.some((x) => x.start <= m.index + m[0].length - 1 && x.end > m.index + m[1].length)) add(m.index + m[0].length - 1, m.index + m[0].length, 'value', { col: c, values: [v] });
+      }
+      const gr = /(?<![A-Za-z,·/]\s?)([A-Za-z]|\d{1,2})\s*(등급|급)\s*(이하|이상|미만|초과)?/g;
+      while ((m = gr.exec(text))) {
+        if (g.some((x) => x.start <= m.index && x.end > m.index)) continue;
+        const v = m[1].toUpperCase(), c = T.columns.find((c) => c.role === 'dimension' && c.values && (c.values.includes(v) || c.values.includes(m[1] + m[2])));
+        if (!c) continue;
+        const val = c.values.includes(v) ? v : m[1] + m[2];
+        let values = [val], assume = null;
+        if (m[3]) {
+          const sorted = [...c.values].sort();
+          const i = sorted.indexOf(val), worse = /^[A-Z]$/.test(val); // 알파벳 등급은 A가 가장 좋다고 가정
+          const lowerSide = m[3] === '이하' || m[3] === '미만';
+          const incl = m[3] === '이하' || m[3] === '이상';
+          values = sorted.filter((x, j) => (worse ? (lowerSide ? j > i : j < i) : (lowerSide ? j < i : j > i)) || (incl && j === i));
+          assume = worse ? `'${c.name}'은 A가 가장 높은 등급이라고 가정` : `'${c.name}' 값의 정렬 순서를 등급 순서로 가정`;
+        }
+        add(m.index, m.index + m[0].length, 'value', { col: c, values, assume });
+      }
+      const ordv = /(\d+)\s*(대|세|년차|등급|단계)\s*(이상|이하|미만|초과)/g;
+      while ((m = ordv.exec(text))) {
+        const n = +m[1], unit = m[2];
+        const c = T.columns.find((c) => c.role === 'dimension' && c.values && c.values.filter((v) => new RegExp('^\\d+\\s*' + unit).test(String(v))).length >= 2);
+        if (!c) continue;
+        const lead = (v) => +(String(v).match(/^(\d+)/) || [])[1];
+        const vals = c.values.filter((v) => /^\d+/.test(String(v))).filter((v) => { const k = lead(v); return m[3] === '이상' ? k >= n : m[3] === '이하' ? k <= n : m[3] === '초과' ? k > n : k < n; });
+        add(m.index, m.index + m[0].length, 'value', { col: c, values: vals });
+      }
+      // 비율: ○○율/○○률 (증가율·증감률·비율 제외)
+      const rr = /([가-힣A-Za-z]{1,8}?)(율|률)(?=$|[^가-힣]|(?:이|가|은|는|을|를|의|도|만|로|과|와)(?![가-힣]{2}))/g;
+      while ((m = rr.exec(text))) {
+        const X = m[1], start = m.index, end = start + m[0].length;
+        if (/^(증가|증감|감소|변화|비)$/.test(X) || /(증가|증감|감소|변화)$/.test(X)) continue;
+        if (tags.some((t) => t.kind === 'metric' && t.start <= start && t.end >= end)) continue;
+        const r = this._ratio(X, T);
+        add(start, end, r ? 'ratio' : 'unknownRatio', r || { word: m[0] });
+      }
+      // 소요일수 / 기한초과
+      const dates = T.columns.filter((c) => c.role === 'date');
+      const pickStart = () => dates.find((c) => /(신청|접수|시작|등록|received|start|open|created)/i.test(c.name)) || dates[0];
+      const pickEnd = () => dates.find((c) => /(결정|완료|종료|처리일|completed|closed|end|resolved)/i.test(c.name) && c !== pickStart()) || dates.find((c) => c !== pickStart() && !/(기한|마감|due)/i.test(c.name));
+      const dd = /(처리\s*일수|처리\s*기간|소요\s*일수|소요\s*기간|소요일|걸린\s*(일수|기간|시간|날)|경과\s*일수|처리\s*소요|며칠\s*(이나\s*)?걸|몇\s*일\s*(이나\s*)?걸|기간이\s*얼마)/g;
+      while ((m = dd.exec(text))) {
+        const ment = dates.map((c) => ({ c, i: text.indexOf(c.name.replace(SUFFIX, '')) })).filter((x) => x.i >= 0 && x.c.name.replace(SUFFIX, '').length >= 2).sort((a, b) => a.i - b.i);
+        const s = ment.length >= 2 ? ment[0].c : pickStart(), e = ment.length >= 2 ? ment[ment.length - 1].c : pickEnd();
+        if (s && e) add(m.index, m.index + m[0].length, 'metric', { label: `평균 소요일수(${e.name}−${s.name})`, sql: `AVG(julianday(${q(e.name)}) - julianday(${q(s.name)}))`, auto: true });
+      }
+      const od = /((처리)?\s*기한\s*(을|를)?\s*(넘긴|넘은|초과한?|지난)|기한\s*초과|지연\s*(처리|된))/g;
+      while ((m = od.exec(text))) {
+        const due = dates.find((c) => /(기한|마감|due|deadline)/i.test(c.name)), e = pickEnd();
+        if (due && e) add(m.index, m.index + m[0].length, 'metric', { type: 'predicate', label: `기한 초과(${e.name} > ${due.name})`, sql: `${q(e.name)} > ${q(due.name)}`, auto: true });
+      }
+      // 미이수/미완료 등 부정 접두어 + 예/아니오 컬럼
+      const neg = /(미|비|불)(이수|완료|참석|제출|납부)/g;
+      while ((m = neg.exec(text))) {
+        const b = this._boolCol(m[2], T);
+        if (b) add(m.index, m.index + m[0].length, 'value', { col: b.col, values: [b.neg] });
+      }
+      const neg2 = /(이수|완료|참석|제출|납부)\s*(안\s*(한|된|하|됨)|하지\s*않|되지\s*않|못\s*(한|하))/g;
+      while ((m = neg2.exec(text))) {
+        const b = this._boolCol(m[1], T);
+        if (b) add(m.index, m.index + m[0].length, 'value', { col: b.col, values: [b.neg] });
+      }
+      const recv = /(받는|받은|받고\s*있는|받았던|수급\s*(중인|하는|한))/g;
+      while ((m = recv.exec(text))) {
+        const c = T.columns.find((c) => c.role === 'dimension' && c.values && c.values.some((v) => /^(지급|수급|지급완료|지급중)$/.test(String(v))));
+        if (!c || tags.some((t) => t.kind === 'value' && t.payload.col === c) || g.some((t) => t.kind === 'value' && t.payload.col === c)) continue;
+        const v = c.values.find((v) => /^(지급|수급|지급완료|지급중)$/.test(String(v)));
+        add(m.index, m.index + m[0].length, 'value', { col: c, value: v, assume: `'${m[0]}'을 실제로 받은 건(${c.name}='${v}')으로 해석` });
+      }
+      const nin = /(\d+)\s*인\s*가구/g;
+      while ((m = nin.exec(text))) { const c = T.columns.find((c) => c.role === 'measure' && /가구원|가구원수|household/i.test(c.name)); if (c) add(m.index, m.index + m[0].length, 'cmpfilter', { col: c.name, cmp: '=', value: +m[1] }); }
+      // 잔액: "집행 안 된 금액", "미집행액", "남은 예산"
+      const rem = /([가-힣]{2,4})\s*(안\s*된|되지\s*않은|못\s*한)\s*(금액|돈|예산|액수)|미([가-힣]{2,4})\s*(액|금액|잔액)|남은\s*(예산|금액|돈)|잔액/g;
+      while ((m = rem.exec(text))) {
+        const X = m[1] || m[4] || '';
+        const M = T.columns.find((c) => c.role === 'measure' && X && c.name.startsWith(X)) || T.columns.find((c) => c.role === 'measure' && /(집행|지출|사용)/.test(c.name));
+        const D = T.columns.find((c) => c.role === 'measure' && c !== M && /(예산|계획|목표|배정|편성)/.test(c.name));
+        if (M && D) add(m.index, m.index + m[0].length, 'ratio', { label: `잔액(${D.name}−${M.name})`, sql: `SUM(${q(D.name)} - ${q(M.name)})`, note: `잔액 = ${D.name} − ${M.name}` });
+      }
+      // 비율 조건: "집행률 50% 안 되는" → HAVING
+      const pct = /(\d+(?:\.\d+)?)\s*(%|퍼센트|프로)\s*(이상|이하|미만|초과|넘는|넘은|안\s*되는|안\s*된|못\s*미치는|미달)/g;
+      while ((m = pct.exec(text))) {
+        const op = /이상/.test(m[3]) ? '>=' : /이하/.test(m[3]) ? '<=' : /(초과|넘)/.test(m[3]) ? '>' : '<';
+        add(m.index, m.index + m[0].length, 'having', { op, value: +m[1] / 100 });
+      }
+      // "완료 안 된" → 값 부정, "반납 안 된" → 날짜 비어 있음
+      const notDone = /([가-힣]{2,6})\s*(이|가)?\s*(안\s*(된|됐|한|돼|되어)|되지\s*않은|하지\s*않은|못\s*한|미완료)/g;
+      while ((m = notDone.exec(text))) {
+        if (g.some((x) => x.start < m.index + m[0].length && m.index < x.end)) continue;
+        const w = m[1].replace(/(아직|처리)$/, '');
+        const vc = T.columns.find((c) => c.role === 'dimension' && c.values && c.values.includes(w));
+        if (vc) { add(m.index, m.index + m[0].length, 'value', { col: vc, values: [w], negate: true }); continue; }
+        const dc = T.columns.find((c) => c.role === 'date' && c.name.startsWith(w) && c.name.replace(SUFFIX, '') === w);
+        if (dc) add(m.index, m.index + m[0].length, 'isnull', { col: dc });
+      }
+      // 빈 값: "결정일 없는"
+      for (const t of tags) if (t.kind === 'col') {
+        const mm = text.slice(t.end, t.end + 12).match(/^\s*(이|가)?\s*(없는|비어\s*있는|빈|미입력|누락된|없음|안\s*들어간)/);
+        if (mm) add(t.start, t.end + mm[0].length, 'isnull', { col: t.payload });
+      }
+      // "A 대비 B 비율": 두 금액의 비율
+      const vs = /([가-힣A-Za-z]+)\s*대비/g;
+      while ((m = vs.exec(text))) {
+        const A = tags.find((t) => t.kind === 'col' && t.payload.role === 'measure' && t.start >= m.index && t.end <= m.index + m[1].length);
+        const B = A && tags.find((t) => t.kind === 'col' && t.payload.role === 'measure' && t.payload !== A.payload && t.start > m.index);
+        if (A && B && /(비율|율|%|퍼센트|얼마나)/.test(text.slice(m.index))) {
+          add(A.start, A.end, 'ratio', { label: `${B.payload.name}/${A.payload.name} 비율`, sql: `SUM(${q(B.payload.name)}) * 1.0 / NULLIF(SUM(${q(A.payload.name)}), 0)` });
+          add(B.start, B.end, 'consumed', null);
+          const r2 = text.indexOf('비율', m.index); if (r2 >= 0) add(r2, r2 + 2, 'consumed', null);
+        }
+      }
+      return g;
+    }
+    _boolCol(word, T) {
+      for (const [w, keys] of Object.entries(BASE_SYNONYMS)) {
+        if (w !== word) continue;
+        const c = T.columns.find((c) => c.isBool && keys.some((k) => c.name.toLowerCase().includes(k.toLowerCase())));
+        if (c) { const pos = c.values.find((v) => BOOL_POS.includes(String(v))) ?? c.values[0]; return { col: c, pos, neg: c.values.find((v) => v !== pos) }; }
+      }
+      const c = T.columns.find((c) => c.isBool && c.name.includes(word));
+      if (c) { const pos = c.values.find((v) => BOOL_POS.includes(String(v))) ?? c.values[0]; return { col: c, pos, neg: c.values.find((v) => v !== pos) }; }
+      return null;
+    }
+    _ratio(X, T) {
+      // (a) 범주 값의 비율: 부적합률 → AVG(처리결과='부적합')
+      for (const c of T.columns) if (c.role === 'dimension' && c.values && !c.isYear) {
+        const v = c.values.find((v) => String(v) === X) || c.values.find((v) => String(v).length >= 2 && (X.endsWith(String(v)) || String(v).startsWith(X)));
+        if (v != null) return { label: `${X}율`, sql: `AVG(${q(c.name)} = ${lit(v)})`, note: `${X}율 = ${c.name}이 '${v}'인 비율` };
+      }
+      // (b) 예/아니오 컬럼: 이수율 → AVG(completed='Y')
+      const b = this._boolCol(X, T);
+      if (b) return { label: `${X}율`, sql: `AVG(${q(b.col.name)} = ${lit(b.pos)})`, note: `${X}율 = ${b.col.name}이 '${b.pos}'인 비율`, assume: `'${b.pos}'를 ${X}(긍정)로 가정` };
+      // (c) 두 금액의 비율: 집행률 → SUM(집행액)/SUM(예산액)
+      const syn = BASE_SYNONYMS[X] || [];
+      const M = T.columns.find((c) => c.role === 'measure' && c.name.startsWith(X)) || T.columns.find((c) => c.role === 'measure' && syn.some((k) => c.name.toLowerCase().includes(k.toLowerCase())));
+      if (M && /(profit|이익|수익|마진|margin)/i.test(M.name)) {   // 이익률·수익률·마진율 = 이익 ÷ 매출
+        const S = T.columns.find((c) => c.role === 'measure' && c !== M && /(sales|revenue|매출|판매)/i.test(c.name));
+        return S ? { label: `${X}률`, sql: `SUM(${q(M.name)}) * 1.0 / NULLIF(SUM(${q(S.name)}), 0)`, note: `${X}률 = ${M.name} ÷ ${S.name}`, assume: `${X}률을 ${M.name} ÷ ${S.name}(매출 대비 이익)로 계산` } : null;
+      }
+      const D = T.columns.find((c) => c.role === 'measure' && c !== M && /(예산|계획|목표|배정|편성|대상|전체|총)/.test(c.name));
+      if (M && !D && M.min != null && M.min >= 0) return { label: `${X}율`, sql: `AVG(${q(M.name)} > 0)`, note: `${X}율 = ${M.name}이 0보다 큰 비율`, assume: `${X}율을 '${M.name} > 0'인 비율로 가정` };
+      if (M && D) return { label: `${X}률`, sql: `SUM(${q(M.name)}) * 1.0 / NULLIF(SUM(${q(D.name)}), 0)`, note: `${X}률 = ${M.name} ÷ ${D.name}` };
+      return null;
+    }
+
+    /* 4-4. 질문 → IR */
+    parse(question, opts = {}) {
+      const text = String(question).trim().replace(/\s+/g, ' ');
+      const tname = opts.table || Object.keys(this.tables).find((t) => text.includes(t)) || Object.keys(this.tables).slice(-1)[0];
+      const T = this.tables[tname];
+      if (!T) return { ok: false, kind: 'error', reason: '분석할 표가 없습니다.' };
+      for (const [rx, why] of POLICY) if (rx.test(text)) return { ok: false, kind: 'policy', reason: why, table: tname };
+
+      const extra = opts.extra || {};
+      let tags = this._tag(text, T, extra);
+      const gram = this._grammar(text, T, tags);
+      for (const g of gram) { tags = tags.filter((t) => !(t.start < g.end && g.start < t.end)); tags.push(g); }
+      tags.sort((a, b) => a.start - b.start);
+
+      // 개인정보 컬럼 나열 요청 차단
+      const piiTags = tags.filter((t) => t.kind === 'col' && t.payload.pii);
+      if (piiTags.length && LIST_VERB.test(text) && !AGG_WORDS.some(([w]) => text.includes(w)) && !COUNT_CUES.test(text))
+        return { ok: false, kind: 'policy', table: tname, reason: `개인정보 컬럼(${piiTags.map((t) => t.payload.name).join(', ')})의 개별 목록 조회는 제공하지 않습니다. 건수·합계 같은 집계만 가능합니다.` };
+
+      const after = (t, n = 6) => text.slice(t.end, t.end + n);
+      const ir = { table: tname, measures: [], groupBy: [], filters: [], order: null, limit: null, intent: 'aggregate', compare: null, notes: [], assumptions: [], linked: [] };
+      const ur = tags.find((t) => t.kind === 'unknownRatio');
+      if (ur) return { ok: false, kind: 'unknown', table: tname, unknown: [ur.payload.word], reason: `'${ur.payload.word}'를 어떻게 계산하는지 데이터에서 찾지 못했습니다.` };
+
+      // (1) 값 필터 (같은 컬럼은 IN, "아닌/제외/빼고"는 부정)
+      const byCol = new Map();
+      for (const t of tags.filter((t) => t.kind === 'value')) {
+        const vword = text.slice(t.start, t.end);
+        if (/^\s*(의\s*)?(비율|비중|퍼센트|%)/.test(after(t, 6)) && !t.payload.values) {
+          ir.measures.push({ expr: `AVG(${q(t.payload.col.name)} = ${lit(t.payload.value)})`, label: `${vword} 비율`, raw: true });
+          ir.notes.push(`${vword} 비율 = ${t.payload.col.name}이 '${t.payload.value}'인 비율`); continue;
+        }
+        if (/(많이|적게|가장|제일|주로|자주|최근|새로|많|적)\s*$/.test(text.slice(Math.max(0, t.start - 4), t.start)) && /^(된|한|되는|하는|됐|했)/.test(after(t, 3))) {
+          ir.notes.push(`'${vword}${after(t, 2).trim()}'는 동작을 뜻하는 말로 보고 조건에 넣지 않음`); continue;
+        }
+        if (!t.payload.values && START_STATUS.test(String(t.payload.value)) && !/(상태|단계|status)/i.test(text.slice(Math.max(0, t.start - 8), t.start)) && !/^\s*(인|중인|상태|단계|대기|건만\s*남|처리\s*전)/.test(after(t, 8)) && !/^\s*(이|가)?\s*(아닌|아니|제외|빼고|외의|말고)/.test(after(t, 8))) {
+          ir.assumptions.push(`'${vword}'은(는) 모든 건이 거치는 단계(동작)로 보고 ${t.payload.col.name} 조건에 넣지 않음 — 현재 상태가 '${t.payload.value}'인 건만 보려면 "${t.payload.value} 상태인"이라고 물어보세요`); continue;
+        }
+        const negW = t.payload.negate || /^\s*(이|가|은|는|을|를)?\s*(아닌|아니|제외|빼고|외의|말고)/.test(after(t, 8));
+        const vals = t.payload.values || [t.payload.value];
+        const key = t.payload.col.name + (negW ? '!' : '');
+        if (!byCol.has(key)) byCol.set(key, { col: t.payload.col.name, op: negW ? 'NOT IN' : 'IN', values: [] });
+        for (const v of vals) if (!byCol.get(key).values.includes(v)) byCol.get(key).values.push(v);
+        if (t.payload.assume) ir.assumptions.push(t.payload.assume);
+        if ((/^(된|한|되어|하여|됨|되었|했)/.test(after(t, 3)) || /\d\s*(년|월|분기|반기)\s*$/.test(text.slice(0, t.start))) && t.src !== 'linked')
+          ir.assumptions.push(`'${text.slice(t.start, t.end)}'를 ${t.payload.col.name}='${vals[0]}' 조건으로 해석(동작을 뜻하는 말일 수도 있음)`);
+      }
+      ir.filters.push(...byCol.values());
+      for (const t of tags.filter((t) => t.kind === 'cmpfilter')) ir.filters.push({ col: t.payload.col, op: 'CMP', cmp: t.payload.cmp, value: t.payload.value });
+      const havingTag = tags.find((t) => t.kind === 'having');
+      for (const t of tags.filter((t) => t.kind === 'isnull')) ir.filters.push({ expr: `${q(t.payload.col.name)} IS NULL`, label: `${t.payload.col.name} 비어 있음` });
+      // (2) 숫자 조건 → 바로 앞 측정 컬럼
+      const consumed = new Set();
+      for (const g of tags.filter((t) => t.kind === 'num')) {
+        const prev = tags.filter((t) => t.kind === 'col' && t.payload.role === 'measure' && t.end <= g.start).pop();
+        if (!prev) return { ok: false, kind: 'unknown', table: tname, unknown: [text.slice(g.start, g.end)], reason: '숫자 조건이 어느 항목에 걸리는지 찾지 못했습니다.' };
+        ir.filters.push({ col: prev.payload.name, op: 'CMP', cmp: g.payload.op, value: g.payload.value });
+        consumed.add(prev);
+      }
+      // (3) 지표·비율
+      for (const t of tags.filter((t) => t.kind === 'metric' || t.kind === 'ratio')) {
+        const m = t.payload;
+        if (m.type === 'predicate') ir.filters.push({ expr: m.sql, label: m.label });
+        else ir.measures.push({ expr: m.sql, label: m.label, raw: true });
+        if (m.note) ir.notes.push(m.note);
+        if (m.auto) ir.notes.push(`${m.label}: 날짜 컬럼 이름으로 자동 해석`);
+        if (m.assume) ir.assumptions.push(m.assume);
+      }
+      const filteredCols = new Set(ir.filters.map((f) => f.col));
+
+      // (4) 기간: 연도 컬럼이 있으면 연 단위는 연도 컬럼으로, 아니면 날짜 컬럼 범위로
+      const dateAlias = tags.find((t) => t.kind === 'dateAlias');
+      const dateCols = T.columns.filter((c) => c.role === 'date');
+      const dateCol = dateAlias?.payload || tags.find((t) => t.kind === 'col' && t.payload.role === 'date')?.payload.name || dateCols[0]?.name;
+      const yearCol = T.columns.find((c) => c.isYear);
+      const periods = this._periods(text);
+      const periodSpans = periods.map((p) => [p.at, p.at + p.len]);
+      if (/(대비|비교해|보다)/.test(text) && periods.length >= 2) {
+        const s = [...periods].sort((a, b) => a.at - b.at);
+        ir.compare = { base: s[0], target: s[1], kind: /(율|률|%|퍼센트)/.test(text) ? 'rate' : 'diff', col: dateCol };
+        ir.intent = 'compare';
+        if (!dateCol) return { ok: false, kind: 'unknown', table: tname, unknown: ['기간'], reason: '기간을 비교할 날짜 컬럼이 없습니다.' };
+      } else if (periods.length) {
+        const p = periods[0];
+        if (p.fullYear && yearCol) ir.filters.push({ col: yearCol.name, op: 'IN', values: [p.fullYear], label: `${yearCol.name}=${p.fullYear}` });
+        else if (dateCol) ir.filters.push({ col: dateCol, op: 'RANGE', start: p.start, end: p.end, label: p.label });
+        else return { ok: false, kind: 'unknown', table: tname, unknown: [p.label], reason: '기간 조건을 걸 날짜 컬럼이 없습니다.' };
+        ir.period = p;
+      }
+      for (const p of periods) if (p.yearAssumed && !/\d{4}\s*년/.test(text.slice(Math.max(0, p.at - 12), p.at + p.len)) && !/\d{4}\s*년/.test(text)) { ir.assumptions.push(`연도를 말하지 않아 ${p.yearAssumed}년으로 해석`); break; }
+
+      // (5) 묶음
+      const colTags = tags.filter((t) => t.kind === 'col');
+      const grain = /월별/.test(text) ? 'm' : /(연도별|년도별|연별|해마다)/.test(text) ? 'y' : /분기별/.test(text) ? 'q' : /(일별|날짜별|일자별)/.test(text) ? 'd' : null;
+      for (const t of colTags) if (/^\s*(별|마다|기준|단위)/.test(after(t))) {
+        if (t.payload.role === 'date') continue;
+        if (!ir.groupBy.includes(t.payload.name)) ir.groupBy.push(t.payload.name);
+      }
+      const grainExpr = (g, d) => (g === 'y' ? `substr(${q(d)}, 1, 4)` : g === 'm' ? `substr(${q(d)}, 1, 7)` : g === 'd' ? `substr(${q(d)}, 1, 10)` : `substr(${q(d)}, 1, 4) || '-Q' || ((CAST(substr(${q(d)}, 6, 2) AS INTEGER) + 2) / 3)`);
+      if (grain && !(grain === 'y' && yearCol && ir.groupBy.includes(yearCol.name))) {
+        if (grain === 'y' && yearCol) ir.groupBy.unshift(yearCol.name);
+        else if (dateCol) { ir.groupBy.unshift({ expr: grainExpr(grain, dateCol), alias: { y: '연도', m: '월', q: '분기', d: '일자' }[grain], grain }); ir.intent = 'trend'; }
+        else return { ok: false, kind: 'unknown', table: tname, unknown: ['날짜'], reason: '기간별로 묶을 날짜 컬럼이 없습니다.' };
+      } else if (/(추이|흐름|트렌드|시계열)/.test(text) && dateCol && !ir.groupBy.length) {
+        ir.groupBy.unshift({ expr: grainExpr('m', dateCol), alias: '월', grain: 'm' }); ir.intent = 'trend';
+      }
+
+      // (6) 측정값
+      const aggTag = AGG_WORDS.find(([w]) => text.includes(w));
+      for (const t of colTags) if (t.payload.role === 'measure' && text.slice(t.start, t.end) !== t.payload.name && /^(된|한|됐|난)\s/.test(after(t, 3)) && t.payload.min != null && t.payload.min >= 0) {
+        ir.filters.push({ col: t.payload.name, op: 'CMP', cmp: '>', value: 0 }); consumed.add(t);
+        ir.assumptions.push(`'${text.slice(t.start, t.end)}${after(t, 1)}'을 ${t.payload.name} > 0 조건으로 해석`);
+      }
+      const measureTags = colTags.filter((t) => t.payload.role === 'measure' && !consumed.has(t) && !(t.payload.isBool));
+      for (const t of measureTags) {
+        const c = t.payload; if (ir.measures.some((m) => m.col === c.name)) continue;
+        ir.measures.push({ col: c.name, agg: aggTag ? aggTag[1] : c.defaultAgg });
+      }
+      if (!ir.measures.length && aggTag) {
+        // "지급 총액": '지급'이 값이자 금액 컬럼(지급액)의 앞말이면, 집계어와 함께 쓰인 경우 금액으로 본다
+        const vt = tags.find((t) => t.kind === 'value' && T.columns.some((c) => c.role === 'measure' && c.name.startsWith(text.slice(t.start, t.end))));
+        if (vt) {
+          const mc = T.columns.find((c) => c.role === 'measure' && c.name.startsWith(text.slice(vt.start, vt.end)));
+          ir.filters = ir.filters.filter((f) => !(f.col === vt.payload.col.name && f.values && f.values.length === 1 && f.values[0] === vt.payload.value));
+          ir.measures.push({ col: mc.name, agg: aggTag[1] });
+          ir.assumptions.push(`'${text.slice(vt.start, vt.end)} ${aggTag[0]}'을 ${mc.name}의 ${aggTag[0]}로 해석(${vt.payload.col.name}='${vt.payload.value}' 조건으로 보지 않음)`);
+        }
+      }
+      if (!ir.measures.length && aggTag && !COUNT_CUES.test(text)) {
+        const uw = this._unknown(text, tags, periods.map((p) => [p.at, p.at + p.len])).map((u) => u.word).filter((w) => !T.table.includes(w));
+        return { ok: false, kind: 'unknown', table: tname, unknown: uw.length ? uw : [aggTag[0] + '의 대상'], reason: uw.length ? `'${aggTag[0]}'을 계산할 항목을 찾지 못했습니다. 해석하지 못한 단어: ${uw.join(', ')}` : `'${aggTag[0]}'을 무엇에 대해 계산할지 찾지 못했습니다.` };
+      }
+      if (!ir.measures.length) ir.measures.push({ count: true });
+      // "예산 건수"처럼 건수를 명시하면, 집계어 없이 언급된 금액 컬럼은 세는 대상의 수식어로 본다
+      const cntPos = text.search(/(건수|개수|몇\s*(건|개|곳|명)|[가-힣]\s+수(\s|$|[,?.]))/);
+      if (cntPos >= 0 && aggTag && ir.measures.length && !ir.measures.some((m) => m.count)) {
+        const firstM = Math.min(...measureTags.map((t) => t.start), Infinity);
+        if (cntPos < firstM) ir.measures.unshift({ count: true }); else ir.measures.push({ count: true });
+      } else if (/(건수|개수|몇\s*(건|개|곳|명))/.test(text) && !aggTag && ir.measures.length && ir.measures.every((m) => m.col) && measureTags.some((t) => text.slice(t.start, t.end) === t.payload.name) && /(랑|이랑|와|과|및|,|하고)/.test(text)) {
+        const firstM = Math.min(...measureTags.map((t) => t.start)); if (cntPos < firstM) ir.measures.unshift({ count: true }); else ir.measures.push({ count: true });
+      } else if (/(건수|개수|몇\s*(건|개|곳|명))/.test(text) && !aggTag && ir.measures.every((m) => m.col)) {
+        ir.notes.push(`'${ir.measures.map((m) => m.col).join(', ')}' 대신 건수를 셉니다('건수'를 명시함)`);
+        ir.measures = [{ count: true }];
+      }
+
+      // (7) 분포·관계
+      if (/(관계|상관|산점도|연관)/.test(text) && measureTags.length >= 2) { ir.intent = 'relation'; ir.relation = [measureTags[0].payload.name, measureTags[1].payload.name]; }
+      else if (/(분포|히스토그램|구간별|퍼져)/.test(text)) {
+        const c = (measureTags[0] || colTags.filter((t) => !ir.groupBy.includes(t.payload.name)).pop() || colTags[0])?.payload;
+        if (c && ir.groupBy.length && c.role === 'dimension') { if (!ir.groupBy.includes(c.name)) ir.groupBy.push(c.name); ir.measures = [{ count: true }]; }
+        else if (c) { ir.intent = 'distribution'; ir.distCol = c; }
+      }
+
+      // (8) 비중·값 비교·"가장 많은 달"
+      if (tags.some((t) => t.kind === 'share')) for (const m of ir.measures) m.share = true;
+      if (/(각각|각자|별로|씩)/.test(text) && !ir.groupBy.length) { const mf = ir.filters.find((f) => f.op === 'IN' && f.values && f.values.length >= 2); if (mf) ir.groupBy.push(mf.col); }
+      if (/(얼마|금액|액수)/.test(text) && ir.measures.every((m) => m.count) && !COUNT_CUES.test(text)) {
+        const money = T.columns.filter((c) => c.role === 'measure');
+        const pickM = /(받았|받은|받는|배정|교부|편성)/.test(text) ? money.filter((c) => /(예산|배정|교부|편성)/.test(c.name)) : /(썼|쓴|쓰|집행|지출|사용)/.test(text) ? money.filter((c) => /(집행|지출|사용)/.test(c.name)) : [];
+        if (money.length === 1) { ir.measures = [{ col: money[0].name, agg: 'SUM' }]; ir.assumptions.push(`'얼마'를 ${money[0].name} 합계로 해석`); }
+        else if (pickM.length === 1) { ir.measures = [{ col: pickM[0].name, agg: 'SUM' }]; ir.assumptions.push(`'얼마 ${/(썼|쓴|쓰|집행|지출|사용)/.test(text) ? '썼' : '받았'}'를 ${pickM[0].name} 합계로 해석`); }
+        else return { ok: false, kind: 'unknown', table: tname, unknown: ['얼마(어떤 금액?)'], reason: `'얼마'가 어느 금액 항목(${money.map((c) => c.name).join(', ')})인지 질문에 없습니다.` };
+      }
+      if (/(비교|차이)/.test(text) && !ir.compare && !ir.groupBy.length) { const mf = ir.filters.find((f) => f.op === 'IN' && f.values.length >= 2); if (mf) ir.groupBy.push(mf.col); }
+      if (tags.some((t) => t.kind === 'monthTarget') && !ir.groupBy.length && dateCol) ir.groupBy.push({ expr: grainExpr('m', dateCol), alias: '월', grain: 'm' });
+
+      // (9) 순위
+      const nm = text.match(/(상위|하위|top|탑|bottom)\s*(\d+)|(\d+)\s*(개|위|곳|건|명)\s*(상위|하위)?/i);
+      const superl = /(가장|제일|최고|최저|최다|최소|1위|어느|어떤|어디|더\s*(많|높|크|적|낮|작))/.test(text);
+      const orderOnly = text.match(/(많은|높은|큰|적은|낮은|작은)?\s*(순위|순서대로|순대로|순으로|순서로|순)(?![가-힣])/);
+      const nmOk = nm && !periodSpans.some(([a, b]) => nm.index >= a && nm.index < b) && !/^\d+\s*(명|건|개)\s*(이상|이하|미만|초과)/.test(nm[0] + text.slice(nm.index + nm[0].length, nm.index + nm[0].length + 3));
+      if (nmOk || superl || orderOnly) {
+        ir.order = { dir: ASC_ADJ.test(text) && !/(상위|top)/i.test(text) ? 'ASC' : 'DESC' };
+        ir.limit = nmOk ? +(nm[2] || nm[3]) : superl ? 1 : null;
+        if (!ir.groupBy.length) {
+          const dim = colTags.filter((t) => t.payload.role === 'dimension' && !filteredCols.has(t.payload.name)).pop();
+          if (dim) ir.groupBy.push(dim.payload.name);
+        }
+        if (!ir.groupBy.length) {
+          // "교량이랑 터널 중에 더 많은 쪽" → 여러 값을 고른 컬럼으로 묶어 비교
+          const mf = ir.filters.find((f) => f.op === 'IN' && f.values && f.values.length >= 2);
+          if (mf) ir.groupBy.push(mf.col);
+        }
+        if (!ir.groupBy.length && /(어디|어느\s*(곳|데|쪽)|데가|곳이|쪽이|누가|누구)/.test(text)) {
+          const pref = T.columns.filter((c) => c.role === 'dimension' && !filteredCols.has(c.name));
+          const pick = pref.find((c) => /(부서|기관|읍면동|지역|region|department|시군구|동$)/i.test(c.name)) || pref[0];
+          if (pick) { ir.groupBy.push(pick.name); ir.assumptions.push(`'어디/누구'를 ${pick.name}(으)로 해석`); }
+        }
+        if (!ir.groupBy.length) { ir.order = null; ir.limit = null; }
+      }
+      if (havingTag) {
+        const m0 = ir.measures.find((m) => !m.count) || ir.measures[0];
+        ir.having = { expr: m0.count ? 'COUNT(*)' : m0.raw ? m0.expr : `${m0.agg}(${q(m0.col)})`, op: havingTag.payload.op, value: havingTag.payload.value, label: `${m0.label || m0.col || '건수'} ${havingTag.payload.op} ${havingTag.payload.value * 100}%` };
+        ir.limit = null; ir.order = ir.order ? { dir: 'ASC' } : null;
+        if (!ir.groupBy.length) return { ok: false, kind: 'unknown', table: tname, unknown: ['비율 조건의 대상'], reason: '비율 조건(예: 50% 미만)을 어떤 단위(부서·사업 등)로 따질지 질문에 없습니다.' };
+      }
+      // 목록 요청: "E등급 시설 이름 다 보여줘"
+      if (LIST_VERB.test(text) && !AGG_WORDS.some(([w]) => text.includes(w)) && !COUNT_CUES.test(text) && !superl && !nmOk && ir.measures.length === 1 && ir.measures[0].count && !ir.groupBy.length && !ir.compare && ir.intent === 'aggregate') {
+        let lc = colTags.filter((t) => t.payload.role !== 'measure' && !filteredCols.has(t.payload.name) && !t.payload.pii && (t.payload.role !== 'date' || text.includes(t.payload.name))).map((t) => t.payload.name);
+        const nameCol = T.columns.find((c) => /(명$|이름|name$|title|제목)/i.test(c.name) && !c.pii && c.role === 'dimension');
+        if (!lc.some((n) => /(명$|이름|name$|title|제목)/i.test(n)) && nameCol && /(목록|명단|리스트|이름|뭐가|무엇|어떤\s*것|다\s*보여)/.test(text)) { lc = [nameCol.name]; ir.assumptions.push(`목록을 ${nameCol.name} 기준으로 보여줌`); }
+        if (lc.length) { ir.intent = 'list'; ir.listCols = [...new Set(lc)]; }
+      }
+
+      // (10) 모르는 단어 점검 — 모르면 SQL을 만들지 않는다
+      let unknown = this._unknown(text, tags, periodSpans); const allUnknown = [...unknown];
+      const isQualifier = (u) => allUnknown.some((v) => v !== u && v.start > u.end && /^\s*$/.test(text.slice(u.end, v.start)));
+      let ctx = unknown.filter((u) => u.word.length >= 2 && (T.table.includes(u.word) || T.columns.some((c) => c.name.includes(u.word)) || T.columns.some((c) => c.values && c.values.some((v) => typeof v === 'string' && v !== u.word && v.includes(u.word)))));
+      // 한국어는 꾸밈말이 앞에 온다: "긴급 민원"에서 '긴급'은 조건(모르는 말), '민원'만 대상어로 본다
+      ctx = ctx.filter((u) => T.table.includes(u.word) || !unknown.some((v) => v !== u && v.start > u.end && /^\s*$/.test(text.slice(u.end, v.start))));
+      const colCtx = ctx.filter((u) => T.columns.some((c) => c.name.includes(u.word)) && !T.table.includes(u.word));
+      if (colCtx.length) ir.assumptions.push(`'${colCtx.map((u) => u.word).join("', '")}'를 별도 조건 없이 해석함(조건이 필요한 말인지 확인)`);
+      if (ctx.length) { ir.notes.push(`'${ctx.map((u) => u.word).join("', '")}'는 이 표의 대상·분야를 가리키는 말로 보고 조건에 넣지 않음`); unknown = unknown.filter((u) => !ctx.includes(u)); }
+      // 붙여 쓴 수식어("교육시간"의 '교육')는 뒤 컬럼의 수식어로 본다
+      const mod = unknown.filter((u) => tags.some((t) => t.kind === 'col' && t.start === u.end));
+      if (mod.length) { ir.notes.push(`'${mod.map((u) => u.word).join("', '")}'는 뒤 항목의 수식어로 봄`); unknown = unknown.filter((u) => !mod.includes(u)); }
+      const entityWords = [];
+      // 행(건)으로 볼 수 없는 말: 꾸밈말(급한·중요한·높은 …)이나 '○○ 중 X'처럼 일부를 고르는 조건 → 모르는 말로 남겨 답변불가
+      const notEntity = (u) => /(한|은|는|된|던|운|적인)$/.test(u.word) || /중\s*$/.test(text.slice(0, u.start));
+      for (const u of [...unknown]) {
+        if (notEntity(u) || !ENTITY_NOUN.test(u.word)) continue;
+        // 세는 대상 명사("민원은 몇 건", "신청 건수")는 행 단위로 해석
+        const rest = text.slice(u.end).trimStart();
+        if (/^(은|는|이|가|을|를)?\s*(몇|수\b|수$|수[?\s]|건수|개수|가장|제일|얼마나|중\b|중\s)/.test(rest) && ir.measures.length === 1 && ir.measures[0].count) {
+          entityWords.push(u.word); unknown.splice(unknown.indexOf(u), 1);
+        }
+      }
+      const countCue = COUNT_CUES.test(text) || /(건수|수\b|몇|많은|적은|추이)/.test(text) || (!!ir.compare && /(증가|감소|증감)/.test(text));
+      if (!entityWords.length && unknown.length === 1 && !isQualifier(unknown[0]) && !notEntity(unknown[0]) && ENTITY_NOUN.test(unknown[0].word) && countCue && ir.measures.length === 1 && ir.measures[0].count && !ir.compare?.x) { entityWords.push(unknown[0].word); unknown.splice(0, 1); }
+      if (entityWords.some((w) => /(시|군|구|동|읍|면|리|도)$/.test(w)) || entityWords.length > 1) {
+        const all = [...entityWords, ...unknown.map((u) => u.word)];
+        if (!opts.lenient) return { ok: false, kind: 'unknown', table: tname, unknown: all, reason: `해석하지 못한 단어: ${all.join(', ')}` };
+      }
+      if (entityWords.length) ir.notes.push(`'${entityWords.join("', '")}'를 표의 행(1건)으로 해석`);
+      if (unknown.length && !opts.lenient)
+        return { ok: false, kind: 'unknown', table: tname, unknown: unknown.map((u) => u.word), partial: ir, reason: `해석하지 못한 단어: ${unknown.map((u) => u.word).join(', ')}` };
+      if (unknown.length) ir.assumptions.push('무시한 단어: ' + unknown.map((u) => u.word).join(', '));
+      if (!tags.length && !periods.length && !entityWords.length && !ctx.length) return { ok: false, kind: 'unknown', table: tname, unknown: [], reason: '질문에서 이 표의 항목을 하나도 찾지 못했습니다.' };
+      const checks = [
+        [/까지/, () => ir.filters.some((f) => f.op === 'RANGE' && f.end) || ir.compare],
+        [/(각각|씩)/, () => ir.groupBy.length > 0],
+        [/(얼마)/, () => ir.measures.some((m) => !m.count)],
+        [/(안\s*(되|된|돼|한)|못\s*(미치|한)|미달|아닌|제외|빼고)/, () => ir.filters.some((f) => f.op === 'NOT IN' || f.op === 'CMP' || f.expr) || ir.having || ir.measures.some((m) => m.raw) || tags.some((t) => t.kind === 'value' && t.payload.values)],
+        [/(이상|이하|미만|초과|넘는|넘은)/, () => ir.filters.some((f) => f.op === 'CMP' || (f.values && f.values.length > 1)) || ir.having],
+        [/(차이|비교)/, () => ir.groupBy.length > 0 || ir.compare],
+        [/(부터)/, () => ir.filters.some((f) => f.op === 'RANGE') || ir.compare],
+      ];
+      for (const [rx, ok] of checks) { const mm = text.match(rx); if (mm && !ok()) ir.assumptions.push(`'${mm[0]}'의 뜻을 반영하지 못했을 수 있음`); }
+      ir.grade = ir.linked.length || ir.assumptions.length ? 'estimated' : 'confirmed';
+      return { ok: true, ir };
+    }
+
+    _unknown(text, tags, periodSpans) {
+      const masked = text.split('');
+      for (const t of tags) for (let i = t.start; i < t.end; i++) masked[i] = ' ';
+      for (const [a, b] of periodSpans) for (let i = a; i < b; i++) masked[i] = ' ';
+      const s = masked.join(''), out = []; let m; const rx = /[가-힣A-Za-z]{2,}/g;
+      while ((m = rx.exec(s))) {
+        const w = m[0], base = stripJosa(w);
+        if (STOP.has(w) || STOP.has(base) || base.length < 2 && !/[A-Za-z]/.test(base)) continue;
+        if (/^(해줘|해주세요|알려|보여|뽑아|나열|정리|계산|구해|확인|비교|정렬)/.test(w)) continue;
+        if (/^(된|한|인|하는|했던|있는|되는|중인|들어온|접수된|처리된|판정|신청한)$/.test(base)) continue;
+        const vm = w.match(/^([가-힣]{2,})(된|되는|됐던|되었던|하는|했던|받는|받은|받았던)$/);
+        if (vm && !BENIGN_VERB.test(vm[1])) { out.push({ word: w, start: m.index, end: m.index + w.length }); continue; }
+        if (PREDICATE.test(w) || FORMAL_NOUN.test(base) || /(는지|인지|던|었|았|였|예요|에요|해요|나요|까요|니까|는데|은데|려고|려면|ㄹ까|어요|아요|해줘|주세요|하고|해서|된|되는|받는|받은|하는|드는|든|나는)$/.test(w) || AGG_WORDS.some(([a]) => a === base)) continue;
+        if (/^(top|TOP|Top|bottom)$/.test(w)) continue;
+        out.push({ word: base, start: m.index, end: m.index + w.length });
+      }
+      return out;
+    }
+
+    /* 4-5. IR → SQL */
+    compile(ir) {
+      const FROM = ' FROM ' + q(ir.table), where = [];
+      for (const f of ir.filters) {
+        if (f.expr) where.push('(' + f.expr + ')');
+        else if (f.op === 'RANGE') { if (f.start) where.push(`${q(f.col)} >= ${lit(f.start)}`); if (f.end) where.push(`${q(f.col)} < ${lit(f.end)}`); }
+        else if (f.op === 'CMP') where.push(`${q(f.col)} ${f.cmp} ${f.value}`);
+        else if (f.values.length === 1) where.push(`${q(f.col)} ${f.op === 'IN' ? '=' : '<>'} ${lit(f.values[0])}`);
+        else where.push(`${q(f.col)} ${f.op} (${f.values.map(lit).join(', ')})`);
+      }
+      const W = (x = []) => { const a = [...where, ...x]; return a.length ? ' WHERE ' + a.join(' AND ') : ''; };
+      if (ir.intent === 'list') return `SELECT DISTINCT ${ir.listCols.map(q).join(', ')}${FROM}${W()} ORDER BY 1 LIMIT ${this.maxRows};`;
+      if (ir.intent === 'relation') { const [x, y] = ir.relation; return `SELECT ${q(x)}, ${q(y)}${FROM}${W([`${q(x)} IS NOT NULL`, `${q(y)} IS NOT NULL`])} LIMIT ${this.maxRows};`; }
+      if (ir.intent === 'distribution') {
+        const c = ir.distCol, v = q(c.name);
+        if (c.role !== 'measure' || (c.distinct != null && c.distinct <= 15)) return `SELECT ${v} AS "구간", COUNT(*) AS "건수"${FROM}${W([`${v} IS NOT NULL`])} GROUP BY ${v} ORDER BY ${v};`;
+        const w0 = W([`${v} IS NOT NULL`]);
+        return `WITH s AS (SELECT MIN(${v}) AS mn, (MAX(${v}) - MIN(${v})) / 10.0 AS w${FROM}${w0}), b AS (SELECT CAST(IFNULL(MIN((${v} - s.mn) / NULLIF(s.w, 0), 9), 0) AS INTEGER) AS bin, s.mn, s.w${FROM}, s${w0}) SELECT printf('%.0f~%.0f', mn + bin * w, mn + (bin + 1) * w) AS "구간", COUNT(*) AS "건수" FROM b GROUP BY bin ORDER BY bin;`;
+      }
+      const base = (m) => (m.count ? 'COUNT(*)' : m.raw ? m.expr : `${m.agg}(${q(m.col)})`);
+      const mexpr = (m) => (m.share ? `${base(m)} * 1.0 / SUM(${base(m)}) OVER ()` : base(m));
+      const mname = (m) => (m.share ? '비중_' : '') + (m.count ? '건수' : m.raw ? m.label : `${{ SUM: '합계', AVG: '평균', MAX: '최대', MIN: '최소' }[m.agg]}_${m.col}`);
+      if (ir.intent === 'compare') {
+        const dc = ir.compare.col, inP = (p) => `${q(dc)} >= ${lit(p.start)} AND ${q(dc)} < ${lit(p.end)}`, m = ir.measures[0];
+        const part = (p) => (m.count ? `SUM(CASE WHEN ${inP(p)} THEN 1 ELSE 0 END)` : m.raw ? null : `SUM(CASE WHEN ${inP(p)} THEN ${q(m.col)} END)`);
+        const a = part(ir.compare.base), b = part(ir.compare.target);
+        if (!a) throw new Error('지표 비교는 아직 지원하지 않습니다');
+        const expr = ir.compare.kind === 'rate' ? `(${b} - ${a}) * 1.0 / NULLIF(${a}, 0)` : `${b} - ${a}`;
+        return `SELECT ${a} AS ${q(ir.compare.base.label)}, ${b} AS ${q(ir.compare.target.label)}, ${expr} AS ${q(ir.compare.kind === 'rate' ? '증감률' : '증감')}${FROM}${W()};`;
+      }
+      const sel = [], grp = [];
+      for (const g of ir.groupBy) { if (typeof g === 'string') { sel.push(q(g)); grp.push(q(g)); } else { sel.push(`${g.expr} AS ${q(g.alias)}`); grp.push(String(sel.length)); } }
+      for (const m of ir.measures) sel.push(`${mexpr(m)} AS ${q(mname(m))}`);
+      let sql = 'SELECT ' + sel.join(', ') + FROM + W();
+      if (grp.length) sql += ' GROUP BY ' + grp.join(', ');
+      if (ir.having && grp.length) sql += ` HAVING ${ir.having.expr} ${ir.having.op} ${ir.having.value}`;
+      if (ir.order && grp.length) sql += ` ORDER BY ${ir.groupBy.length + 1} ${ir.order.dir}`;
+      else if (ir.intent === 'trend') sql += ' ORDER BY 1';
+      if (ir.limit) sql += ` LIMIT ${ir.limit}`;
+      return sql + ';';
+    }
+
+    /* 4-6. 설명문 */
+    explain(ir) {
+      const p = [`[${ir.table}]`];
+      const fs = ir.filters.map((f) => f.label || (f.op === 'RANGE' ? `${f.col} 기간` : f.op === 'CMP' ? `${f.col} ${f.cmp} ${f.value.toLocaleString()}` : `${f.col} ${f.op === 'IN' ? '=' : '≠'} ${f.values.join('/')}`));
+      if (ir.having) fs.push('묶음 조건: ' + ir.having.label);
+      if (fs.length) p.push('조건: ' + fs.join(', '));
+      if (ir.compare) p.push(`비교: ${ir.compare.base.label} → ${ir.compare.target.label}`);
+      if (ir.groupBy.length) p.push('묶음: ' + ir.groupBy.map((g) => (typeof g === 'string' ? g : g.alias)).join(', '));
+      if (ir.intent === 'relation') p.push('관계: ' + ir.relation.join(' × '));
+      else if (ir.intent === 'distribution') p.push('분포: ' + ir.distCol.name);
+      else if (ir.intent === 'list') p.push('목록: ' + ir.listCols.join(', '));
+      else p.push('계산: ' + ir.measures.map((m) => (m.share ? '비중 ' : '') + (m.count ? '건수' : m.raw ? m.label : `${m.agg}(${m.col})`)).join(', '));
+      if (ir.order) p.push(`정렬: ${ir.order.dir === 'DESC' ? '큰 순' : '작은 순'}${ir.limit ? ` ${ir.limit}개` : ''}`);
+      return p.join(' · ');
+    }
+
+    /* 4-7. 데이터 경고 (실행 전) */
+    preWarnings(ir) {
+      const T = this.tables[ir.table], w = [];
+      const cover = (col, p) => {
+        const c = T.columns.find((x) => x.name === col); if (!c || !c.minDate || !p.start || !p.end) return;
+        const lastDay = new Date(new Date(p.end).getTime() - 864e5).toISOString().slice(0, 10);
+        if (c.minDate.slice(0, 10) > p.start || c.maxDate.slice(0, 10) < lastDay)
+          w.push(`${p.label} 기간 중 데이터는 ${c.minDate.slice(0, 10) > p.start ? c.minDate.slice(0, 10) : p.start} ~ ${c.maxDate.slice(0, 10) < lastDay ? c.maxDate.slice(0, 10) : lastDay}만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.`);
+      };
+      if (ir.compare) { cover(ir.compare.col, ir.compare.base); cover(ir.compare.col, ir.compare.target); }
+      for (const f of ir.filters) if (f.op === 'RANGE') cover(f.col, f);
+      for (const m of ir.measures) if (m.col) { const c = T.columns.find((x) => x.name === m.col); if (c && c.nulls > 0) w.push(`${m.col}에 빈 값 ${c.nulls}건은 계산에서 빠졌습니다.`); }
+      return w;
+    }
+
+    /* 4-8. 규칙 엔진 단독 */
+    toSQL(question, opts = {}) {
+      const r = this.parse(question, opts);
+      if (!r.ok) return { ok: false, ...r };
+      try { return { ok: true, sql: this.compile(r.ir), ir: r.ir, explanation: this.explain(r.ir), warnings: this.preWarnings(r.ir) }; }
+      catch (e) { return { ok: false, kind: 'unknown', reason: e.message, table: r.ir.table }; }
+    }
+
+    /* 4-9. 전체 파이프라인: 규칙 해석 → 실행 → 데이터 경고·등급 부여
+       hooks: { execute(sql) → {rows, columns} | throws } */
+    async ask(question, opts = {}, hooks = {}) {
+      const table = opts.table;
+      const out = { question, table, stages: [] };
+      const r = this.toSQL(question, { table });
+      out.stages.push({ stage: '규칙', ok: r.ok, reason: r.reason });
+      if (r.ok) {
+        Object.assign(out, { engine: '규칙', sql: r.sql, explanation: r.explanation, warnings: [...r.warnings], grade: r.ir.grade, notes: [...r.ir.notes, ...r.ir.assumptions.map((a) => '가정: ' + a)] });
+      } else if (r.kind === 'policy') {
+        return Object.assign(out, { grade: 'refused', reason: r.reason, engine: '규칙', notes: [] });
+      } else {
+        return Object.assign(out, { grade: 'refused', reason: r.reason, unknown: r.unknown, engine: '규칙', notes: [] });
+      }
+      if (!hooks.execute) return out;
+      try {
+        const res = await hooks.execute(out.sql);
+        out.result = res;
+        const rows = res.rows || [];
+        if (!rows.length) out.warnings.push('조건에 맞는 데이터가 0건입니다. 조건(값·기간)을 확인하세요.');
+        if (rows.some((r) => Object.values(r).some((v) => v === null))) out.warnings.push('결과에 빈 값(NULL)이 있습니다. 해당 항목은 데이터가 없거나 값이 비어 있습니다.');
+        if (res.columns && res.columns.some((c) => PII_COL.test(c))) out.warnings.push('결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요.');
+      } catch (e) {
+        out.grade = 'error'; out.error = String(e.message || e);
+      }
+      return out;
+    }
+  }
+
+  KoSQL.GRADES = {
+    confirmed: { icon: '✅', label: '확정', desc: '모든 단어를 데이터와 규칙으로 해석했습니다.' },
+    estimated: { icon: '🟡', label: '추정', desc: '일부를 사전이나 가정으로 해석했습니다. 해석 내용을 확인하세요.' },
+    error: { icon: '❌', label: 'SQL 오류', desc: 'SQL 실행에 실패했습니다. 결과가 없습니다.' },
+    refused: { icon: '⛔', label: '답변 불가', desc: '정확히 답할 수 없어 답하지 않았습니다.' },
+  };
+
+  /* ───────── 5. 행 배열 → 프로파일 ───────── */
+  KoSQL.profileFromRows = function (table, rows, { maxValues = 300 } = {}) {
+    const names = rows.length ? Object.keys(rows[0]) : [];
+    return { table, columns: names.map((name) => {
+      const all = rows.map((r) => r[name]), vals = all.filter((v) => v !== null && v !== undefined && v !== '');
+      const num = vals.length > 0 && vals.every((v) => typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v).trim()));
+      const set = new Set(vals.map(String)), nums = num ? vals.map(Number) : [];
+      const sorted = !num ? [...set].sort() : null;
+      return { name, type: num ? 'number' : 'text', distinct: set.size, nulls: all.length - vals.length,
+        min: num ? Math.min(...nums) : null, max: num ? Math.max(...nums) : null, sample: vals[0],
+        minDate: sorted ? sorted[0] : null, maxDate: sorted ? sorted[sorted.length - 1] : null,
+        values: !num && set.size <= maxValues ? [...set] : null };
+    }) };
+  };
+  KoSQL.version = '0.2.0';
+  return KoSQL;
+});
