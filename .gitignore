@@ -8,3 +8,5 @@ learned_lexicon.json
 .DS_Store
 reports/
 uploads/
+lexicon_cases.json
+lexicon_history/
