@@ -382,6 +382,7 @@
 
       const extra = opts.extra || {};
       let tags = this._tag(text, T, extra);
+      const lexTags = tags.filter((t) => t.src === 'lexicon');   // 사전 해석 여부는 문법 처리 전에 기록(뒤에서 태그가 바뀌어도 🟡추정 유지)
       const gram = this._grammar(text, T, tags);
       for (const g of gram) { tags = tags.filter((t) => !(t.start < g.end && g.start < t.end)); tags.push(g); }
       tags.sort((a, b) => a.start - b.start);
@@ -621,7 +622,7 @@
       ];
       for (const [rx, ok] of checks) { const mm = text.match(rx); if (mm && !ok()) ir.assumptions.push(`'${mm[0]}'의 뜻을 반영하지 못했을 수 있음`); }
       // 담당자가 승인한 사전(learned_lexicon.json)으로 해석한 말은 규칙이 아니라 사전 해석이므로 🟡추정으로 표시한다
-      for (const t of tags.filter((t) => t.src === 'lexicon')) {
+      for (const t of lexTags) {
         const w = text.slice(t.start, t.end);
         const what = t.kind === 'col' ? `항목 '${t.payload.name}'` : t.kind === 'value' ? `조건 ${t.payload.col.name}='${t.payload.value}'` : t.kind === 'entity' ? '표의 행(1건)' : '사전 지표';
         ir.assumptions.push(`'${w}'을(를) ${what}(으)로 해석(담당자 승인 사전)`);

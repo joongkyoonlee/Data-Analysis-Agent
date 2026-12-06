@@ -133,6 +133,12 @@ def create_blueprint(base_dir, db_path, log_path, learned_path):
         w, t = op.get("word", ""), op.get("table", "")
         if not WORD_OK.match(str(w)):
             return "단어는 한글·영문·숫자 2~20자만 등록할 수 있습니다."
+        if op["op"] in ("add", "keep"):
+            # 사전 보강은 실제로 '해석하지 못한 단어'로 기록된 말만 대상으로 한다(이미 아는 말을 덮어쓰지 못하게)
+            logged = any(e.get("type") == "answer" and e.get("grade") == "refused" and e.get("table") == t and w in (e.get("unknown") or [])
+                         for e in read_jsonl(log_path))
+            if not logged:
+                return "'%s'는 이 표에서 '해석하지 못한 단어'로 기록된 적이 없어 사전에 넣을 수 없습니다." % w
         conn, tabs = tables_and_columns()
         try:
             if t not in tabs:
@@ -193,6 +199,11 @@ def create_blueprint(base_dir, db_path, log_path, learned_path):
         local_only()
         with open(os.path.join(base_dir, "static", "kosql", "lexicon.html"), encoding="utf-8") as f:
             return Response(f.read(), mimetype="text/html")
+
+    @bp.errorhandler(ValueError)
+    def broken_file(e):
+        return jsonify({"success": False, "error": "사전 파일(learned_lexicon.json 또는 lexicon_cases.json)이 손상되어 읽을 수 없습니다. "
+                        "lexicon_history 폴더의 가장 최근 backup_*.json 내용으로 복구하세요. (%s)" % e}), 500
 
     @bp.route("/api/lexicon/state")
     def state():
