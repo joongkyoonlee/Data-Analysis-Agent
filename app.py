@@ -958,6 +958,7 @@ HTML_TEMPLATE = """
         function renderChart(data) {
             const ctx = document.getElementById('businessChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
+            ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.textBaseline = 'alphabetic';
             if (!data.rows || !data.rows.length || data.chart_recommendation.chart_type === 'none') {
                 chartInstance = null; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
                 if (data.rows && data.rows.length) {   // 표로 보는 결과: 빈 차트 칸 대신 안내 문구
@@ -969,9 +970,18 @@ HTML_TEMPLATE = """
             if (data.columns.length === 1 && data.rows.length === 1) {   // 단일 값은 차트 대신 큰 숫자로
                 chartInstance = null; document.getElementById("chartCategoryTitle").innerText = "단일 값 결과";
                 document.getElementById('chartCategoryDesc').innerText = '하나의 숫자이므로 차트를 그리지 않습니다.';
-                const v = data.rows[0][0]; ctx.font = 'bold 48px sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center';
-                ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-                ctx.fillText(typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, {maximumFractionDigits: 4})) : String(v), ctx.canvas.width / 2, ctx.canvas.height / 2);
+                const v = data.rows[0][0];
+                const txt = typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, {maximumFractionDigits: 4})) : String(v);
+                // 캔버스를 화면 크기에 맞춘 뒤, 숫자가 폭을 넘으면 글자 크기를 줄인다(큰 금액이 잘리지 않게)
+                const cv = ctx.canvas, dpr = window.devicePixelRatio || 1;
+                const cw = cv.clientWidth || cv.width, ch = cv.clientHeight || cv.height;
+                cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+                let size = 48; ctx.font = `bold ${size}px sans-serif`;
+                while (size > 12 && ctx.measureText(txt).width > cw * 0.92) { size -= 2; ctx.font = `bold ${size}px sans-serif`; }
+                ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(txt, cw / 2, ch / 2);
+                cv.title = txt;
                 return;
             }
 

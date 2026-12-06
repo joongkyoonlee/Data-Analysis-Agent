@@ -21,7 +21,7 @@
 ["복지","복지급여","급여 종류별 보완요청 비율","set","SELECT 급여유형, AVG(처리결과='보완요청') FROM 복지급여 GROUP BY 급여유형"],
 ["복지","복지급여","별양동이랑 부림동 지급률 차이","set","SELECT 읍면동, AVG(처리결과='지급') FROM 복지급여 WHERE 읍면동 IN ('별양동','부림동') GROUP BY 읍면동"],
 ["복지","복지급여","의료급여 신청 처리에 보통 며칠 걸려?","scalar","SELECT AVG(julianday(결정일)-julianday(신청일)) FROM 복지급여 WHERE 급여유형='의료'"],
-["교육","training","올해 데이터 분석 교육 받은 인원","scalar","SELECT COUNT(*) FROM training WHERE course='데이터 분석' AND course_date>='2026-01-01' AND course_date<'2027-01-01'"],
+["교육","training","올해 데이터 분석 교육 받은 인원","scalar","SELECT COUNT(DISTINCT emp_no) FROM training WHERE course='데이터 분석' AND course_date>='2026-01-01' AND course_date<'2027-01-01'"],
 ["교육","training","9급 공무원 평균 교육 이수 시간","scalar","SELECT AVG(hours) FROM training WHERE grade='9급'"],
 ["교육","training","과정마다 총 몇 시간 했는지","set","SELECT course, SUM(hours) FROM training GROUP BY course"],
 ["교육","training","미이수자 많은 과정 순서대로","set","SELECT course, COUNT(*) FROM training WHERE completed='N' GROUP BY course"],
