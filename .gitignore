@@ -11,3 +11,4 @@ uploads/
 lexicon_cases.json
 lexicon_history/
 tests/unseen/unseen.db
+tests/rounds/r*/round.db
