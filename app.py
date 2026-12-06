@@ -538,7 +538,7 @@ HTML_TEMPLATE = """
             <span class="text-xs text-slate-400 border border-slate-700 bg-slate-800/80 px-2.5 py-1 rounded-md">
                 <i class="fa-solid fa-server mr-1 text-cyan-400"></i> 한국어 규칙 엔진 (AI 모델 없음)
             </span>
-            <a href="/lexicon" target="_blank" class="text-xs text-amber-200 border border-amber-500/40 bg-amber-900/30 hover:bg-amber-800/40 px-2.5 py-1 rounded-md" title="답변불가 단어의 뜻을 승인하고 회귀시험 후 사전에 반영(담당자용)">
+            <a href="/lexicon" target="_blank" class="text-xs text-amber-200 border border-amber-500/40 bg-amber-900/30 hover:bg-amber-800/40 px-2.5 py-1 rounded-md" title="답변불가 단어의 뜻을 승인하고 재검증 후 사전에 반영(담당자용)">
                 <i class="fa-solid fa-book mr-1"></i> 사전 관리
             </a>
         </div>
@@ -836,7 +836,7 @@ HTML_TEMPLATE = """
             if (r.grade === 'refused' && r.unknown && r.unknown.length) {
                 // 모르는 단어는 바로 사전에 넣지 않는다: 질문 기록에 쌓이고, 담당자가 '사전 관리'에서 승인 + 회귀시험 통과 후에만 반영된다
                 h += `<div class="text-xs mt-2"><b>해석하지 못한 단어</b> · ${r.unknown.map(w => `'${esc(w)}'`).join(', ')}</div>`;
-                h += `<div class="text-xs opacity-90">이 질문은 <b>사전 보강 후보</b>로 기록되었습니다. 담당자가 <a href="/lexicon" target="_blank" class="underline text-amber-200">사전 관리</a>에서 뜻을 승인하고 회귀시험을 통과하면 다음부터 🟡추정으로 답합니다.</div>`;
+                h += `<div class="text-xs opacity-90">이 질문은 <b>사전 보강 후보</b>로 기록되었습니다. 담당자가 <a href="/lexicon" target="_blank" class="underline text-amber-200">사전 관리</a>에서 뜻을 승인하고 기존 질문 재검증을 통과하면 다음부터 🟡추정으로 답합니다.</div>`;
             }
             if (r.sql) h += `<div class="text-xs mt-2">이 결과가 맞나요? <button id="fbOk" class="bg-slate-700 hover:bg-slate-600 px-2 py-0.5 rounded">맞아요</button> <button id="fbBad" class="bg-rose-800 hover:bg-rose-700 px-2 py-0.5 rounded">틀렸어요</button> <span id="fbMsg"></span></div>`;
             el.innerHTML = h; el.classList.remove('hidden');

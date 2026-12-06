@@ -238,7 +238,7 @@ def create_blueprint(base_dir, db_path, log_path, learned_path):
             rep = j.get("report") or {}
             need = sum(len(s["cases"]) for s in base_sets()) + len(new_cases)
             if not (rep.get("passed") is True and rep.get("total") == need and rep.get("correct") == need):
-                return jsonify({"success": False, "error": "회귀시험이 모두 정답이 아니면 반영하지 않습니다 (필요 %d문항, 정답 %s/%s)." % (need, rep.get("correct"), rep.get("total"))}), 400
+                return jsonify({"success": False, "error": "기존 질문 재검증이 모두 정답이 아니면 반영하지 않습니다 (필요 %d문항, 정답 %s/%s)." % (need, rep.get("correct"), rep.get("total"))}), 400
             os.makedirs(hist_dir, exist_ok=True)
             stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             backup = None
@@ -256,5 +256,91 @@ def create_blueprint(base_dir, db_path, log_path, learned_path):
             with open(hist_log, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
             return jsonify({"success": True, "version": version(), "entry": entry})
+
+    # ───────── 새 단어 직접 등록 · 표로 한꺼번에 등록 ─────────
+    @bp.route("/api/lexicon/probe", methods=["POST"])
+    def probe():
+        """직접 등록: 화면이 지금 엔진으로 예시 질문을 풀어 '이 단어 때문에 답변불가'인 질문만 보낸다.
+        그 질문을 답변불가 기록에 남겨, 이후 절차(후보 → 미리 보기 → 회귀시험 → 반영)를 기존과 똑같이 밟게 한다.
+        이미 아는 말(규칙으로 해석되는 말)은 화면에서 막히고, 서버의 반영 단계 검사도 그대로다."""
+        local_only()
+        j = request.get_json(force=True) or {}
+        t, w, qs = j.get("table"), str(j.get("word") or ""), j.get("questions") or []
+        if not WORD_OK.match(w):
+            return jsonify({"success": False, "error": "단어는 한글·영문·숫자 2~20자만 등록할 수 있습니다."}), 400
+        if not isinstance(qs, list) or not qs or len(qs) > 20 or not all(isinstance(q, str) and w in q and 0 < len(q) <= 200 for q in qs):
+            return jsonify({"success": False, "error": "예시 질문은 1~20개, 각 질문에 그 단어가 들어 있어야 합니다."}), 400
+        conn, tabs = tables_and_columns()
+        try:
+            if t not in tabs:
+                return jsonify({"success": False, "error": "표 '%s'가 없습니다." % t}), 400
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(%s)" % q_ident(t))]
+        finally:
+            conn.close()
+        if w in cols:
+            return jsonify({"success": False, "error": "'%s'는 이미 컬럼 이름입니다." % w}), 400
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        with open(log_path, "a", encoding="utf-8") as f:
+            for q in qs:
+                f.write(json.dumps({"type": "answer", "question": q, "table": t, "grade": "refused", "engine": "규칙", "unknown": [w],
+                                    "source": "사전 직접 등록", "time": now}, ensure_ascii=False) + "\n")
+        return jsonify({"success": True})
+
+    BATCH_COLS = ["표", "단어", "뜻", "컬럼", "값", "예시 질문"]
+
+    @bp.route("/api/lexicon/template.csv")
+    def batch_template():
+        local_only()
+        rows = [BATCH_COLS,
+                ["complaints", "미처리", "조건", "status", "처리중", "미처리 민원 건수 | 부서별 미처리 민원"],
+                ["complaints", "민원창구", "항목", "channel", "", "민원창구별 건수"],
+                ["complaints", "악성", "답변불가", "", "", "악성 민원 몇 건?"]]
+        import io, csv
+        buf = io.StringIO()
+        csv.writer(buf).writerows(rows)
+        return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename*=UTF-8''%EC%82%AC%EC%A0%84_%EC%9D%BC%EA%B4%84%EB%93%B1%EB%A1%9D_%EC%96%91%EC%8B%9D.csv"})
+
+    @bp.route("/api/lexicon/parse-batch", methods=["POST"])
+    def parse_batch():
+        """표로 한꺼번에 등록: 엑셀·CSV를 읽어 행 목록으로 돌려준다(반영은 화면이 행마다 기존 절차로 한다)."""
+        local_only()
+        f = request.files.get("file")
+        if not f or not f.filename:
+            return jsonify({"success": False, "error": "파일을 고르세요."}), 400
+        import io
+        import pandas as pd
+        data = f.read()
+        name = f.filename.lower()
+        try:
+            if name.endswith(".xlsx"):
+                df = pd.read_excel(io.BytesIO(data), dtype=str)
+            elif name.endswith(".csv"):
+                df = None
+                for enc in ("utf-8-sig", "cp949"):
+                    try:
+                        df = pd.read_csv(io.BytesIO(data), dtype=str, encoding=enc)
+                        break
+                    except UnicodeDecodeError:
+                        continue
+                if df is None:
+                    return jsonify({"success": False, "error": "CSV 인코딩을 읽지 못했습니다(UTF-8 또는 CP949)."}), 400
+            else:
+                return jsonify({"success": False, "error": ".xlsx 또는 .csv 파일만 됩니다."}), 400
+        except Exception as e:
+            return jsonify({"success": False, "error": "파일을 읽지 못했습니다: %s" % e}), 400
+        df.columns = [str(c).strip() for c in df.columns]
+        miss = [c for c in BATCH_COLS if c not in df.columns]
+        if miss:
+            return jsonify({"success": False, "error": "열이 없습니다: %s (양식 파일의 열 이름을 그대로 쓰세요)" % ", ".join(miss)}), 400
+        rows = []
+        for _, r in df.head(200).iterrows():
+            v = {c: ("" if pd.isna(r[c]) else str(r[c]).strip()) for c in BATCH_COLS}
+            if not v["단어"] and not v["표"]:
+                continue
+            v["예시 질문"] = [q.strip() for q in re.split(r"[|\n]", v["예시 질문"]) if q.strip()]
+            rows.append(v)
+        return jsonify({"success": True, "rows": rows, "truncated": len(df) > 200})
 
     return bp
