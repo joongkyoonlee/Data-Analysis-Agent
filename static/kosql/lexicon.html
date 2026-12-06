@@ -82,6 +82,7 @@ const mine = (c, op) => c[1] === op.table && (c[0] === '사전승인:' + op.word
 
 async function load() {
   [ST, PROFILE] = await Promise.all([fetch('/api/lexicon/state').then((r) => r.json()), fetch('/api/profile').then((r) => r.json())]);
+  if (ST.error) { document.getElementById('summary').innerHTML = `<div class="col-span-5 card p-3 text-rose-300 text-sm">⛔ ${esc(ST.error)}</div>`; return; }
   render();
 }
 
@@ -137,13 +138,19 @@ function select(it) {
 
 async function preview(op) {
   const it = CUR, out = document.getElementById('pvOut');
-  const lex = R.applyOp(ST.lexicon, op), eng = engine(lex);
+  const lex = R.applyOp(ST.lexicon, op), eng = engine(lex), now = engine(ST.lexicon);
   out.innerHTML = '<div class="text-xs text-cyan-300">다시 푸는 중…</div>';
   const res = [];
-  for (const q of it.questions) res.push(await eng.ask(q, { table: it.table }, hooks));
+  for (const q of it.questions) {
+    // 지금 사전으로도 이 단어 때문에 답변불가인 질문만 대상(그새 규칙으로 풀리게 된 질문은 사전으로 덮어쓰지 않는다)
+    const cur = now.toSQL(q, { table: it.table });
+    const r = await eng.ask(q, { table: it.table }, hooks);
+    r.stillUnknown = !cur.ok && (cur.unknown || []).includes(op.word);
+    res.push(r);
+  }
   PREVIEW = { op, lexicon: lex, res };
   const keep = op.op === 'keep';
-  const okFor = (r) => (keep ? r.grade === 'refused' : r.grade === 'estimated' || r.grade === 'confirmed');
+  const okFor = (r) => r.stillUnknown && (keep ? r.grade === 'refused' : r.grade === 'estimated');
   let h = `<div class="text-xs mb-2">${keep ? '⛔ 답변불가 유지: 아래 질문이 지금 답변불가인지 확인하고, 앞으로도 답변불가여야 하는 질문을 고르세요.' : `해석: <b>'${esc(op.word)}' → ${esc(R.describe(op))}</b>. 결과가 맞는 질문만 체크하세요. 체크한 질문은 정답 문항으로 회귀시험에 계속 들어갑니다.`}</div>`;
   h += res.map((r, i) => {
     const G = KoSQL.GRADES[r.grade] || {}, rows = r.result ? r.result.rows.slice(0, 5) : [];
@@ -152,6 +159,7 @@ async function preview(op) {
       <label><input type="checkbox" class="ok" data-i="${i}" ${okFor(r) ? 'checked' : 'disabled'}> <b>${esc(r.question)}</b></label> <span class="ml-2">${G.icon || ''} ${G.label || r.grade}</span>
       ${r.explanation ? `<div class="text-slate-300">해석 · ${esc(r.explanation)}</div>` : ''}
       ${(r.notes || []).map((n) => `<div class="text-slate-400">• ${esc(n)}</div>`).join('')}
+      ${r.stillUnknown ? '' : `<div class="text-amber-300">지금은 '${esc(op.word)}' 때문에 답변불가인 질문이 아닙니다(규칙으로 이미 해석되거나 다른 이유) → 승인 대상에서 제외</div>`}
       ${r.reason ? `<div class="text-slate-400">이유 · ${esc(r.reason)}</div>` : ''}
       ${r.error ? `<div class="text-rose-300">오류 · ${esc(r.error)}</div>` : ''}
       ${r.sql ? `<div class="mono text-emerald-200 mt-1">${esc(r.sql)}</div>` : ''}${tbl}</div>`;
