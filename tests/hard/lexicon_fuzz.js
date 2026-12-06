@@ -7,13 +7,13 @@ const R = require('../../static/kosql/lexreview.js');
 const { runCase } = require('../../static/kosql/regress.js');
 const { openDb, addTables, hooksFor } = require('../lib_db.js');
 const db = openDb(), H = hooksFor(db);
-const SETS=['original','public_test','holdout','blind2','real3','real4','real5','dict_check','guard_check','overview_check'];
+const SETS=['original','public_test','holdout','blind2','real3','real4','real5','dict_check','guard_check','overview_check','analysis_check'];
 const cases = SETS.flatMap(n=>require('../'+n+'.json'));
 const base = addTables(new KoSQL({refDate:'2026-12-03'}), db);
 const mk = (lex)=>addTables(new KoSQL({refDate:'2026-12-03',lexicon:lex}),db);
 let seed=7; const rnd=(n)=>{seed=(seed*1103515245+12345)%2147483648; return seed%n;};
 (async()=>{
-  const baseOut = new Map(); for (const c of cases) { const r = base.toSQL(c[2],{table:c[1]}); baseOut.set(c, r.ok ? r.sql : 'REFUSED'); }
+  const baseOut = new Map(); for (const c of cases) { const r = base.toSQL(c[2],{table:c[1]}); baseOut.set(c, r.ok ? r.sql + JSON.stringify(r.ir.analysis||'') : 'REFUSED'); }
   // 단어 모으기: 시험 질문 속 2~4글자 조각(알려진 말 포함 = 기존 어휘를 덮어쓰는 공격)
   const combos=[];
   for (const c of cases) {
@@ -35,7 +35,7 @@ let seed=7; const rnd=(n)=>{seed=(seed*1103515245+12345)%2147483648; return seed
     const touched = cases.filter(c=>c[1]===op.table && c[2].includes(op.word));
     let changed=false, ok=true;
     for (const c of touched) {
-      const r = eng.toSQL(c[2],{table:c[1]}); const sql = r.ok ? r.sql : 'REFUSED';
+      const r = eng.toSQL(c[2],{table:c[1]}); const sql = r.ok ? r.sql + JSON.stringify(r.ir.analysis||'') : 'REFUSED';   // 통계 분석은 고른 함수·변수까지 비교
       if (sql!==baseOut.get(c)) { changed=true; if (r.ok && r.ir.grade==='confirmed') { confirmedChanged++; examples.push(['확정인데 바뀜',op,c[2]]); } }
       const out = await runCase(eng,c,H); if (out.outcome!=='correct') ok=false;
     }
