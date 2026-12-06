@@ -372,6 +372,122 @@
       return null;
     }
 
+    /* 4-3b. 표 전체 요청: 기초 통계 · 항목(컬럼) 목록
+       질문이 '기초 통계/요약/항목 목록' 같은 표 전체 요청 말과 채움말(보여줘·전체·데이터 …)로만 이루어졌을 때만 처리한다.
+       다른 말(조건·기간·모르는 말)이 하나라도 섞이면 null → 일반 해석으로 넘어가 기존 규칙(답변불가 포함)을 따른다. */
+    _overview(text, T, tags) {
+      const MARK = [
+        ['S', /(기초|기술|요약|기본)\s*통계\s*(량|치)?|통계\s*(요약|량|치)|describe/gi],
+        ['W', /통계|요약|개요|프로파일링?/g],   // 약한 말: 다른 내용 없이 쓸 때만 기초 통계로 본다("부서 통계"는 기존 해석)
+        ['C', /(컬럼|칼럼|변수|필드|항목|columns?|variables?|fields?)(\s*(들|이름|명|목록|리스트|구성|정보|종류))*|스키마|구조/gi],
+        ['A', /분석/g],
+        ['G', /최댓값|최솟값|최대값|최소값|평균값|평균|합계|총합|최대|최소|결측치?|빈\s*값/g],
+      ];
+      const spans = []; let s = text;
+      for (const [k, rx] of MARK) s = s.replace(rx, (m, ...a) => { const i = a[a.length - 2]; spans.push({ k, m, start: i, end: i + m.length }); return ' '.repeat(m.length); });
+      if (!spans.length) return null;
+      // 요청 말이 이 표의 실제 컬럼·값·사전 단어와 겹치면(예: 과정명 '데이터 분석') 표 전체 요청이 아니다
+      if (tags.some((t) => t.kind !== 'entity' && spans.some((p) => t.start < p.end && p.start < t.end))) return null;
+      // 담당자 승인 사전으로 해석된 말이 섞이면 여기서 처리하지 않는다(일반 해석이 🟡추정으로 표시하거나 답변불가)
+      if (tags.some((t) => t.src === 'lexicon' || t.src === 'linked')) return null;
+      const kinds = new Set(spans.map((p) => p.k));
+      const FILL = /^(보여|알려|뽑아|정리|출력|확인|나열|조회|전체|모든|각|각각|이|그|저|이번|데이터|자료|표|테이블|파일|시트|대한|대해|관한|뭐|뭐야|뭐가|뭐가있어|무엇|무엇이|무엇인지|어떤|어떻게|무슨|있어|있나|있나요|있는지|있니|있는|있는지요|되어|돼|구성되어|알고|싶어|싶다|싶습니다|간단히|간단하게|한번|다|전부|모두|주요|기본적인|기초적인|숫자|숫자형|수치|수치형|값|들|에|의|하|해|좀|줘|주세요|부탁해|부탁합니다|요|입니다|인지)$/;
+      const ENDING = /(해\s*줘|해\s*주세요|해\s*줄래|해\s*봐|해요|해줘요|하기|해|줘|줄래|주세요|줘요|부탁해|좀|요)$/;
+      const colAt = (a, b) => tags.find((t) => t.kind === 'col' && t.start === a && t.end === b);
+      const cols = [];
+      let m; const rx = /\S+/g;
+      while ((m = rx.exec(s))) {
+        let w = m[0].replace(/^[?.!,~·]+|[?.!,~·]+$/g, '');
+        if (/(별|마다)$/.test(w.trim()) || /^(별|마다)/.test(w.trim())) return null;   // 'OO별 통계'는 묶음 집계 → 기존 해석
+        const a = m.index + m[0].indexOf(w);
+        const c = colAt(a, a + w.length) || colAt(a, a + stripJosa(w).length);
+        if (c) { cols.push(c.payload); continue; }
+        for (let i = 0; i < 4 && w; i++) w = stripJosa(w.replace(ENDING, '').trim());
+        if (!w || FILL.test(w) || T.table.includes(w) || T.table.replace(/^data_\d+_?/, '').split(/[_\s]/).includes(w)) continue;
+        return null;
+      }
+      if (kinds.has('W')) { if (cols.length && !kinds.has('S')) return null; kinds.delete('W'); kinds.add('S'); }
+      const ir = { table: T.table, measures: [], groupBy: [], filters: [], order: null, limit: null, compare: null, notes: [], assumptions: [], linked: [], warnings: [] };
+      const indexLike = (c) => /^unnamed:?\s*\d+$/i.test(c.name) && c.type === 'number' && c.nulls === 0 && (c.min === 0 || c.min === 1) && c.distinct === c.max - c.min + 1;
+      const unnamed = T.columns.filter((c) => /^unnamed:?\s*\d+$/i.test(c.name));
+      if (unnamed.length && unnamed.length * 2 >= T.columns.length)
+        ir.warnings.push(`항목 이름 ${T.columns.length}개 중 ${unnamed.length}개가 'Unnamed: 숫자'입니다. 엑셀 첫 줄이 머리글이 아니어서(제목·빈 줄) 머리글을 읽지 못한 것으로 보입니다. 파일을 다시 올리면 머리글 줄을 자동으로 찾습니다.`);
+      const MAXC = 300;
+      const STAT_OF = { '평균': 'avg', '평균값': 'avg', '합계': 'sum', '총합': 'sum', '최대': 'max', '최댓값': 'max', '최대값': 'max', '최소': 'min', '최솟값': 'min', '최소값': 'min' };
+      const want = [...new Set(spans.filter((p) => p.k === 'G').map((p) => (/결측|빈/.test(p.m) ? 'nulls' : STAT_OF[p.m.replace(/\s/g, '')])))];
+
+      // (가) 항목 목록: 컬럼·변수·항목 + 채움말만
+      if (kinds.has('C') && !kinds.has('S') && !kinds.has('G') && !kinds.has('A') && !cols.length) {
+        ir.intent = 'schema'; ir.cols = T.columns.slice(0, MAXC);
+        const piiCols = T.columns.filter((c) => c.pii);
+        if (piiCols.length) ir.notes.push(`개인정보로 보고 값 목록을 보여주지 않는 항목: ${piiCols.map((c) => c.name).join(', ')}`);
+        if (T.columns.length > MAXC) ir.notes.push(`항목이 ${T.columns.length}개라 앞의 ${MAXC}개만 보여줌`);
+        ir.grade = 'confirmed';
+        return { ok: true, ir };
+      }
+      // (나) 기초 통계: 통계·요약 말, 또는 '각 변수의 평균'처럼 항목 전체 + 집계 말, 또는 '분석'만 있는 요청
+      const nullsOnly = want.length === 1 && want[0] === 'nulls';
+      if (!(kinds.has('S') || (kinds.has('C') && kinds.has('G')) || (kinds.has('A') && kinds.size === 1) || nullsOnly)) return null;
+      if (kinds.has('A') && kinds.size === 1) ir.assumptions.push("'분석'만으로는 무엇을 계산할지 정해지지 않아 기초 통계(숫자 항목별 건수·빈 값·평균·최소·최대)를 보여줌 — 원하는 계산이 있으면 '지역별 매출 합계'처럼 물어보세요");
+      if (cols.length && !kinds.has('S') && !kinds.has('G')) return null;
+      // 빈 값(결측)만 물으면 숫자·문자 가리지 않고 모든 항목을 센다: "결측치 보여줘", "각 항목의 빈 값"
+      if (!kinds.has('S') && want.length === 1 && want[0] === 'nulls') {
+        ir.intent = 'profile'; ir.profileKind = 'nulls'; ir.stats = ['count', 'nulls'];
+        ir.cols = (cols.length ? [...new Set(cols)] : T.columns).slice(0, MAXC);
+        if (!cols.length && T.columns.length > MAXC) ir.notes.push(`항목이 ${T.columns.length}개라 앞의 ${MAXC}개만 보여줌`);
+        ir.grade = ir.assumptions.length ? 'estimated' : 'confirmed';
+        return { ok: true, ir };
+      }
+      ir.intent = 'profile';
+      ir.stats = kinds.has('S') || !want.length ? ['count', 'nulls', 'avg', 'min', 'max'] : want;
+      const picked = [...new Set(cols)];
+      const isNum = (c) => c.role === 'measure';
+      if (picked.length) {
+        if (picked.some((c) => c.pii)) return { ok: false, kind: 'policy', table: T.table, reason: `개인정보 항목(${picked.filter((c) => c.pii).map((c) => c.name).join(', ')})의 통계는 제공하지 않습니다.` };
+        if (picked.every(isNum)) { ir.cols = picked; ir.profileKind = 'number'; }
+        else if (picked.every((c) => !isNum(c)) && kinds.has('S') && !kinds.has('G')) { ir.cols = picked; ir.profileKind = 'category'; }
+        else return null;
+        ir.grade = ir.assumptions.length ? 'estimated' : 'confirmed';
+        return { ok: true, ir };
+      }
+      const nums = T.columns.filter((c) => isNum(c) && !c.pii && !indexLike(c));
+      const skipped = T.columns.filter((c) => !nums.includes(c));
+      if (nums.length) {
+        ir.cols = nums.slice(0, MAXC); ir.profileKind = 'number';
+        const idx = T.columns.filter(indexLike), pii = skipped.filter((c) => c.pii && !idx.includes(c)), ids = skipped.filter((c) => c.role === 'id' && !c.pii), yrs = skipped.filter((c) => c.isYear), others = skipped.filter((c) => !idx.includes(c) && !ids.includes(c) && !yrs.includes(c) && !pii.includes(c));
+        if (idx.length) ir.notes.push(`엑셀 행번호로 보이는 열(${idx.map((c) => c.name).join(', ')})은 통계에서 뺌`);
+        if (ids.length) ir.notes.push(`번호·코드 항목(${ids.map((c) => c.name).join(', ')})은 평균이 의미 없어 뺌`);
+        if (pii.length) ir.notes.push(`개인정보 항목(${pii.map((c) => c.name).join(', ')})은 뺌`);
+        if (yrs.length) ir.notes.push(`연도 항목(${yrs.map((c) => c.name).join(', ')})은 뺌`);
+        if (others.length) ir.notes.push(`숫자가 아닌 항목 ${others.length}개(${others.slice(0, 8).map((c) => c.name).join(', ')}${others.length > 8 ? ' …' : ''})는 'OO별 건수'처럼 물어보세요`);
+        if (nums.length > MAXC) ir.notes.push(`숫자 항목이 ${nums.length}개라 앞의 ${MAXC}개만 보여줌`);
+      } else {
+        if (want.length && !kinds.has('S')) return { ok: false, kind: 'unknown', table: T.table, unknown: [], reason: '이 표에는 숫자 항목이 없어 평균·합계·최대·최소를 계산할 수 없습니다. 기초 통계(항목별 고유값·최빈값)는 "기초 통계"라고 물어보세요.' };
+        const cats = T.columns.filter((c) => !c.pii && c.role !== 'id');
+        if (!cats.length) return { ok: false, kind: 'unknown', table: T.table, unknown: [], reason: '통계를 낼 수 있는 항목이 없습니다(번호·개인정보 항목만 있음).' };
+        ir.cols = cats.slice(0, MAXC); ir.profileKind = 'category';
+        ir.notes.push('숫자 항목이 없어 항목별 건수·빈 값·고유값 수·최빈값을 보여줌');
+        const ex = T.columns.filter((c) => !cats.includes(c));
+        if (ex.length) ir.notes.push(`번호·개인정보 항목(${ex.map((c) => c.name).join(', ')})은 뺌`);
+      }
+      ir.grade = ir.assumptions.length ? 'estimated' : 'confirmed';
+      return { ok: true, ir };
+    }
+
+    _compileOverview(ir) {
+      const t = q(ir.table);
+      if (ir.intent === 'schema') {
+        const kind = (c) => (/^unnamed:?\s*\d+$/i.test(c.name) ? '이름 없는 열' : c.isYear ? '연도' : c.isBool ? '예/아니오' : { measure: '숫자', date: '날짜', id: '번호·코드', dimension: '범주' }[c.role] || '범주');
+        return ir.cols.map((c) => `SELECT ${this.tables[ir.table].columns.indexOf(c) + 1} AS "순번", ${lit(c.name)} AS "항목", ${lit(kind(c))} AS "유형", COUNT(${q(c.name)}) AS "건수", COUNT(*) - COUNT(${q(c.name)}) AS "빈 값", COUNT(DISTINCT ${q(c.name)}) AS "고유값 수" FROM ${t}`).join(' UNION ALL ') + ' ORDER BY 1;';
+      }
+      if (ir.profileKind === 'nulls') return ir.cols.map((c) => `SELECT ${lit(c.name)} AS "항목", COUNT(${q(c.name)}) AS "건수", COUNT(*) - COUNT(${q(c.name)}) AS "빈 값" FROM ${t}`).join(' UNION ALL ') + ';';
+      if (ir.profileKind === 'category') {
+        return ir.cols.map((c) => { const v = q(c.name); return `SELECT ${lit(c.name)} AS "항목", COUNT(${v}) AS "건수", COUNT(*) - COUNT(${v}) AS "빈 값", COUNT(DISTINCT ${v}) AS "고유값 수", (SELECT ${v} FROM ${t} WHERE ${v} IS NOT NULL GROUP BY ${v} ORDER BY COUNT(*) DESC, ${v} LIMIT 1) AS "최빈값", (SELECT COUNT(*) FROM ${t} WHERE ${v} IS NOT NULL GROUP BY ${v} ORDER BY COUNT(*) DESC LIMIT 1) AS "최빈값 건수" FROM ${t}`; }).join(' UNION ALL ') + ';';
+      }
+      const S = { count: (v) => `COUNT(${v}) AS "건수"`, nulls: (v) => `COUNT(*) - COUNT(${v}) AS "빈 값"`, avg: (v) => `AVG(${v}) AS "평균"`, min: (v) => `MIN(${v}) AS "최소"`, max: (v) => `MAX(${v}) AS "최대"`, sum: (v) => `SUM(${v}) AS "합계"` };
+      return ir.cols.map((c) => `SELECT ${lit(c.name)} AS "항목", ${ir.stats.map((k) => S[k](q(c.name))).join(', ')} FROM ${t}`).join(' UNION ALL ') + ';';
+    }
+
     /* 4-4. 질문 → IR */
     parse(question, opts = {}) {
       const text = String(question).trim().replace(/\s+/g, ' ');
@@ -386,6 +502,10 @@
       const gram = this._grammar(text, T, tags);
       for (const g of gram) { tags = tags.filter((t) => !(t.start < g.end && g.start < t.end)); tags.push(g); }
       tags.sort((a, b) => a.start - b.start);
+
+      // 표 전체 요청(기초 통계·항목 목록): 요청 말과 채움말로만 된 질문일 때만
+      const ov = this._overview(text, T, tags);
+      if (ov) return ov;
 
       // 개인정보 컬럼 나열 요청 차단
       const piiTags = tags.filter((t) => t.kind === 'col' && t.payload.pii);
@@ -661,6 +781,7 @@
         else where.push(`${q(f.col)} ${f.op} (${f.values.map(lit).join(', ')})`);
       }
       const W = (x = []) => { const a = [...where, ...x]; return a.length ? ' WHERE ' + a.join(' AND ') : ''; };
+      if (ir.intent === 'schema' || ir.intent === 'profile') return this._compileOverview(ir);
       if (ir.intent === 'list') return `SELECT DISTINCT ${ir.listCols.map(q).join(', ')}${FROM}${W()} ORDER BY 1 LIMIT ${this.maxRows};`;
       if (ir.intent === 'relation') { const [x, y] = ir.relation; return `SELECT ${q(x)}, ${q(y)}${FROM}${W([`${q(x)} IS NOT NULL`, `${q(y)} IS NOT NULL`])} LIMIT ${this.maxRows};`; }
       if (ir.intent === 'distribution') {
@@ -700,6 +821,9 @@
       if (fs.length) p.push('조건: ' + fs.join(', '));
       if (ir.compare) p.push(`비교: ${ir.compare.base.label} → ${ir.compare.target.label}`);
       if (ir.groupBy.length) p.push('묶음: ' + ir.groupBy.map((g) => (typeof g === 'string' ? g : g.alias)).join(', '));
+      if (ir.intent === 'schema') { p.push(`항목 목록: ${ir.cols.length}개`); return p.join(' · '); }
+      if (ir.intent === 'profile' && ir.profileKind === 'nulls') { p.push(`빈 값(결측) 점검: 항목 ${ir.cols.length}개`); return p.join(' · '); }
+      if (ir.intent === 'profile') { p.push(`기초 통계(${ir.profileKind === 'category' ? '범주' : '숫자'} 항목 ${ir.cols.length}개): ${ir.stats && ir.profileKind !== 'category' ? ir.stats.map((k) => ({ count: '건수', nulls: '빈 값', avg: '평균', min: '최소', max: '최대', sum: '합계' })[k]).join('·') : '건수·빈 값·고유값 수·최빈값'}`); return p.join(' · '); }
       if (ir.intent === 'relation') p.push('관계: ' + ir.relation.join(' × '));
       else if (ir.intent === 'distribution') p.push('분포: ' + ir.distCol.name);
       else if (ir.intent === 'list') p.push('목록: ' + ir.listCols.join(', '));
@@ -711,6 +835,7 @@
     /* 4-7. 데이터 경고 (실행 전) */
     preWarnings(ir) {
       const T = this.tables[ir.table], w = [];
+      if (ir.warnings) w.push(...ir.warnings);
       const cover = (col, p) => {
         const c = T.columns.find((x) => x.name === col); if (!c || !c.minDate || !p.start || !p.end) return;
         const lastDay = new Date(new Date(p.end).getTime() - 864e5).toISOString().slice(0, 10);
@@ -739,7 +864,7 @@
       const r = this.toSQL(question, { table });
       out.stages.push({ stage: '규칙', ok: r.ok, reason: r.reason });
       if (r.ok) {
-        Object.assign(out, { engine: '규칙', sql: r.sql, explanation: r.explanation, warnings: [...r.warnings], grade: r.ir.grade, notes: [...r.ir.notes, ...r.ir.assumptions.map((a) => '가정: ' + a)] });
+        Object.assign(out, { engine: '규칙', intent: r.ir.intent, sql: r.sql, explanation: r.explanation, warnings: [...r.warnings], grade: r.ir.grade, notes: [...r.ir.notes, ...r.ir.assumptions.map((a) => '가정: ' + a)] });
       } else if (r.kind === 'policy') {
         return Object.assign(out, { grade: 'refused', reason: r.reason, engine: '규칙', notes: [] });
       } else {

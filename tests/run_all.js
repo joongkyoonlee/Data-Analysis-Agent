@@ -7,7 +7,7 @@ const { runSets } = require('../static/kosql/regress.js');
 const { openDb, addTables, hooksFor, REF_DATE } = require('./lib_db.js');
 const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const ROOT = path.join(__dirname, '..');
-const SETS = ['original', 'public_test', 'holdout', 'blind2', 'real3', 'real4', 'real5', 'dict_check', 'guard_check'];
+const SETS = ['original', 'public_test', 'holdout', 'blind2', 'real3', 'real4', 'real5', 'dict_check', 'guard_check', 'overview_check'];
 const readJ = (f, d) => (f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : d);
 const lexFile = opt('--lex') || (args.includes('--learned') ? path.join(ROOT, 'learned_lexicon.json') : null);
 const casesFile = opt('--cases') || (args.includes('--learned') ? path.join(ROOT, 'lexicon_cases.json') : null);
