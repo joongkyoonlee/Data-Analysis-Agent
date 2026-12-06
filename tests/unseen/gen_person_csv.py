@@ -14,8 +14,8 @@ write('사람_집행내역.csv', ['집행일자', '부서', '집행자', '사업
 # 2) 고객ID + 등급(무리 항목) — '고객별'은 등급이 아니라 고객ID
 write('사람_고객구매.csv', ['구매일자', '고객ID', '고객등급', '상품분류', '구매금액'],
       [[day(), f'C{random.randint(1, 60):04d}', random.choice(['일반', '우수', 'VIP']), random.choice(['식품', '의류', '가전']), random.randint(1, 300) * 1000] for _ in range(500)])
-# 3) 주민등록번호 모양(가짜) — 결과 표에서 가려야 함
-ids = [f'{random.randint(40, 99)}{random.randint(1, 12):02d}{random.randint(1, 28):02d}-{random.randint(1, 2)}{random.randint(100000, 999999)}' for _ in range(50)]
+# 3) 주민등록번호 모양(가짜, 있을 수 없는 날짜) — 결과 표에서 가려야 함
+ids = [f'{random.randint(40, 99)}00{n:02d}-{random.randint(1, 2)}{random.randint(100000, 999999)}' for n in range(1, 51)]   # 월이 00이라 실제로 있을 수 없는 번호
 write('사람_복지수급.csv', ['지급일자', '주민번호', '읍면동', '지급액'], [[day(), random.choice(ids), random.choice(['중앙동', '남산동', '신평동']), random.randint(10, 90) * 10000] for _ in range(300)])
 # 4) 사람 항목이 둘(담당자·작성자) — '사람별'은 어느 쪽인지 몰라 답변불가
 write('사람_결재.csv', ['결재일자', '부서', '담당자', '작성자', '금액'], [[day(), random.choice(['총무과', '재무과']), random.choice(NAMES), random.choice(NAMES), random.randint(1, 500) * 10000] for _ in range(300)])
