@@ -538,6 +538,9 @@ HTML_TEMPLATE = """
             <span class="text-xs text-slate-400 border border-slate-700 bg-slate-800/80 px-2.5 py-1 rounded-md">
                 <i class="fa-solid fa-server mr-1 text-cyan-400"></i> 한국어 규칙 엔진 (AI 모델 없음)
             </span>
+            <a href="/lexicon" target="_blank" class="text-xs text-amber-200 border border-amber-500/40 bg-amber-900/30 hover:bg-amber-800/40 px-2.5 py-1 rounded-md" title="답변불가 단어의 뜻을 승인하고 회귀시험 후 사전에 반영(담당자용)">
+                <i class="fa-solid fa-book mr-1"></i> 사전 관리
+            </a>
         </div>
     </header>
 
@@ -828,19 +831,14 @@ HTML_TEMPLATE = """
             if (r.error) h += `<div class="text-xs text-rose-300 font-semibold">❌ 오류 내용: ${esc(r.error)}</div>`;
             if (r.reason) h += `<div class="text-xs mt-1"><b>답하지 않은 이유</b> · ${esc(r.reason)}</div>`;
             if (r.grade === 'refused' && r.unknown && r.unknown.length) {
-                h += `<div class="text-xs mt-2"><b>모르는 단어를 알려 주면 다음부터 바로 답합니다.</b></div>`;
-                for (const w of r.unknown) {
-                    const cols = (KO_PROFILE.tables[r.table]?.columns || []).filter(c => !/(번호|코드|^id$)/i.test(c.name)).map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
-                    h += `<div class="text-xs mt-1">'<b>${esc(w)}</b>' → <select class="learnSel text-[11px] bg-slate-800 border border-slate-600 rounded" data-word="${esc(w)}"><option value="">컬럼 직접 선택…</option>${cols}</select> <button class="learnEnt text-[11px] bg-slate-700 px-2 py-0.5 rounded" data-word="${esc(w)}">'건수'를 세는 대상</button></div>`;
-                }
+                // 모르는 단어는 바로 사전에 넣지 않는다: 질문 기록에 쌓이고, 담당자가 '사전 관리'에서 승인 + 회귀시험 통과 후에만 반영된다
+                h += `<div class="text-xs mt-2"><b>해석하지 못한 단어</b> · ${r.unknown.map(w => `'${esc(w)}'`).join(', ')}</div>`;
+                h += `<div class="text-xs opacity-90">이 질문은 <b>사전 보강 후보</b>로 기록되었습니다. 담당자가 <a href="/lexicon" target="_blank" class="underline text-amber-200">사전 관리</a>에서 뜻을 승인하고 회귀시험을 통과하면 다음부터 🟡추정으로 답합니다.</div>`;
             }
             if (r.sql) h += `<div class="text-xs mt-2">이 결과가 맞나요? <button id="fbOk" class="bg-slate-700 hover:bg-slate-600 px-2 py-0.5 rounded">맞아요</button> <button id="fbBad" class="bg-rose-800 hover:bg-rose-700 px-2 py-0.5 rounded">틀렸어요</button> <span id="fbMsg"></span></div>`;
             el.innerHTML = h; el.classList.remove('hidden');
             const fb = async (verdict) => { const comment = verdict === 'wrong' ? (prompt('무엇이 틀렸는지 적어 주시면 개선에 씁니다 (선택)') || '') : ''; await postJSON('/api/feedback', {verdict, question: r.question, table: r.table, sql: r.sql, comment}); document.getElementById('fbMsg').innerText = '기록했습니다. 감사합니다.'; };
             const bo = document.getElementById('fbOk'), bb = document.getElementById('fbBad'); if (bo) bo.onclick = () => fb('ok'); if (bb) bb.onclick = () => fb('wrong');
-            const learn = async (e) => { await postJSON('/api/learn', Object.assign({table: r.table}, e)); await initEngine(true); logStep('학습', `'${e.word}' 뜻을 저장했습니다. 다시 분석합니다.`, 'text-emerald-400'); startAnalysis(); };
-            el.querySelectorAll('.learnSel').forEach(s => s.onchange = () => s.value && learn({word: s.dataset.word, kind: 'col', col: s.value}));
-            el.querySelectorAll('.learnEnt').forEach(b => b.onclick = () => learn({word: b.dataset.word, kind: 'entity'}));
         }
 
         async function startAnalysis() {
@@ -863,7 +861,7 @@ HTML_TEMPLATE = """
                 logStep('결과', `${(KoSQL.GRADES[r.grade]||{}).icon || ''} ${(KoSQL.GRADES[r.grade]||{}).label || r.grade}${r.result ? ` · ${r.result.rows.length}행` : ''}`, r.grade === 'confirmed' ? 'text-emerald-400' : 'text-amber-300');
                 renderGrade(r);
                 const fin = await postJSON('/api/finalize', {question, table: r.table, sql: r.sql, engine: r.engine, grade: r.grade, explanation: r.explanation,
-                    notes: r.notes, warnings: r.warnings, error: r.error, reason: r.reason, columns: r.result ? r.result.columns : [], rows: r.result ? r.result.rows : []});
+                    notes: r.notes, warnings: r.warnings, error: r.error, reason: r.reason, unknown: r.unknown || [], columns: r.result ? r.result.columns : [], rows: r.result ? r.result.rows : []});
                 statusEl.innerHTML = '<span class="text-emerald-400 font-medium">분석 완료</span>';
                 renderFullResults(fin);
             } catch (err) {
@@ -1185,17 +1183,6 @@ def api_exec():
     except Exception as e:
         return jsonify({"error": f"SQL 실행 오류: {e}"})
 
-@app.route('/api/learn', methods=['POST'])
-def api_learn():
-    e = request.get_json(force=True)
-    lex = load_learned()
-    if e.get("kind") == "col": lex.setdefault("columnAliases", {}).setdefault(e["table"], {})[e["word"]] = e["col"]
-    elif e.get("kind") == "value": lex.setdefault("valueSynonyms", {}).setdefault(e["table"], {})[e["word"]] = [e["col"], e["value"]]
-    elif e.get("kind") == "entity": lex.setdefault("tableNouns", {}).setdefault(e["table"], []).append(e["word"])
-    else: return jsonify({"success": False}), 400
-    with open(LEARNED_PATH, "w", encoding="utf-8") as f: json.dump(lex, f, ensure_ascii=False, indent=1)
-    return jsonify({"success": True, "lexicon": lex})
-
 GRADE_TEXT = {
     "confirmed": "✅ 확정 — 모든 단어를 데이터와 규칙으로 해석했습니다.",
     "estimated": "🟡 추정 — 일부를 사전·가정으로 해석했습니다. 해석 내용을 확인하세요.",
@@ -1226,7 +1213,8 @@ def api_finalize():
         "grade": grade,
     }
     log_question({"type": "answer", "question": j.get("question"), "table": j.get("table"), "grade": grade, "engine": j.get("engine"),
-                  "sql": j.get("sql"), "reason": j.get("reason"), "error": j.get("error"), "rows": len(rows)})
+                  "sql": j.get("sql"), "reason": j.get("reason"), "error": j.get("error"), "rows": len(rows),
+                  "unknown": [str(w) for w in (j.get("unknown") or [])][:20]})
     return jsonify(current_session)
 
 LOG_PATH = os.path.join(BASE_DIR, 'logs', 'question_log.jsonl')
@@ -1245,6 +1233,11 @@ def api_feedback():
     j = request.get_json(force=True)
     log_question({"type": "feedback", "verdict": j.get("verdict"), "question": j.get("question"), "table": j.get("table"), "sql": j.get("sql"), "comment": j.get("comment")})
     return jsonify({"success": True})
+
+
+# 사전 보강 순환(담당자용 '사전 관리' 화면): 답변불가 단어 → 후보 제안 → 승인 → 회귀시험 통과 후 반영
+from lexicon_admin import create_blueprint as _lexicon_bp
+app.register_blueprint(_lexicon_bp(BASE_DIR, DB_PATH, LOG_PATH, LEARNED_PATH))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사전 관리 | 공공 데이터 분석기</title>
+<script src="/static/vendor/tailwind.js"></script>
+<script src="/static/kosql/kosql.js"></script>
+<script src="/static/kosql/regress.js"></script>
+<script src="/static/kosql/lexreview.js"></script>
+<link href="/static/vendor/pretendard/pretendard.css" rel="stylesheet">
+<style>
+  body { font-family: 'Pretendard', sans-serif; background: #0F172A; }
+  .card { background: rgba(30,41,59,.8); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
+  .btn { padding: 4px 10px; border-radius: 8px; font-size: 12px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  td, th { padding: 4px 8px; vertical-align: top; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+  tr.sel { background: rgba(251,191,36,.12); }
+</style>
+</head>
+<body class="text-slate-100 min-h-screen">
+<header class="border-b border-slate-800 bg-slate-900/90 px-6 py-3 flex items-center justify-between">
+  <div>
+    <h1 class="text-lg font-bold">📘 사전 관리 <span class="text-xs font-normal text-slate-400">답변불가 단어 → 담당자 승인 → 회귀시험 통과 후 반영</span></h1>
+    <p class="text-xs text-slate-400">AI 모델 없이 글자 겹침 규칙으로 후보만 제안합니다. 사전으로 해석한 답은 항상 🟡추정으로 표시됩니다. 시험에서 하나라도 틀리면 반영하지 않습니다.</p>
+  </div>
+  <a href="/" class="text-xs text-cyan-300 underline">분석 화면으로</a>
+</header>
+
+<main class="max-w-7xl mx-auto p-5 space-y-5">
+  <section id="summary" class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center"></section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div class="card p-4 lg:col-span-5">
+      <h2 class="font-bold mb-1">① 답변불가 단어 (많이 나온 순)</h2>
+      <p class="text-xs text-slate-400 mb-2">질문 기록에서 '해석하지 못한 단어'를 모았습니다. 이미 사전에 있거나 '답변불가 유지'로 정한 단어는 빠집니다.</p>
+      <div class="max-h-[520px] overflow-auto"><table class="w-full text-xs"><thead class="text-slate-400 text-left"><tr><th>단어</th><th>표</th><th>횟수</th><th>질문 예</th></tr></thead><tbody id="queue"></tbody></table></div>
+    </div>
+
+    <div class="card p-4 lg:col-span-7" id="detail">
+      <p class="text-sm text-slate-400">왼쪽에서 단어를 고르세요.</p>
+    </div>
+  </section>
+
+  <section class="card p-4" id="testPanel">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold">④ 회귀시험</h2>
+      <button id="runCurrent" class="btn bg-slate-700 hover:bg-slate-600">지금 사전으로 시험만 해 보기</button>
+    </div>
+    <div id="testOut" class="text-xs mt-2 text-slate-300">반영 버튼을 누르면 기존 문항 전체와 지금까지 승인한 문항을 다시 돌립니다. 모두 정답이어야 반영됩니다.</div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="card p-4">
+      <h2 class="font-bold mb-2">승인된 사전 · 답변불가 유지 단어</h2>
+      <div class="max-h-[360px] overflow-auto"><table class="w-full text-xs"><thead class="text-slate-400 text-left"><tr><th>단어</th><th>표</th><th>뜻</th><th>문항</th><th></th></tr></thead><tbody id="lexList"></tbody></table></div>
+    </div>
+    <div class="card p-4">
+      <h2 class="font-bold mb-2">반영 이력</h2>
+      <div class="max-h-[360px] overflow-auto"><table class="w-full text-xs"><thead class="text-slate-400 text-left"><tr><th>시각</th><th>작업</th><th>단어</th><th>담당자</th><th>시험</th></tr></thead><tbody id="histList"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const R = KoLexReview, esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const postJSON = async (url, body) => { const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return res.json(); };
+let ST = null, PROFILE = null, CUR = null, PREVIEW = null, BUSY = false;
+const OPNAME = { add: '사전 추가', keep: '답변불가 유지', remove: '삭제' };
+
+// 서버 JSON은 행의 열 이름을 가나다순으로 정렬해 보내므로, SELECT 순서(columns)대로 되돌린 뒤 채점한다(명령창 시험과 같은 조건)
+const ordered = (j) => ({ columns: j.columns, rows: (j.rows || []).map((r) => Object.fromEntries(j.columns.map((c) => [c, r[c]]))) });
+const execSQL = async (sql) => { const j = await postJSON('/api/exec', { sql }); if (j.error) throw new Error(j.error); return ordered(j); };
+const hooks = { execute: execSQL, truth: async (sql) => (await execSQL(sql)).rows };
+function engine(lexicon, refDate) {
+  const e = new KoSQL(refDate ? { lexicon, refDate } : { lexicon });
+  for (const t of Object.values(PROFILE.tables)) e.addTable(JSON.parse(JSON.stringify(t)));
+  return e;
+}
+const mine = (c, op) => c[1] === op.table && (c[0] === '사전승인:' + op.word || c[0] === '답변불가유지:' + op.word);
+
+async function load() {
+  [ST, PROFILE] = await Promise.all([fetch('/api/lexicon/state').then((r) => r.json()), fetch('/api/profile').then((r) => r.json())]);
+  render();
+}
+
+function render() {
+  const items = R.collect(ST.refused, { lexicon: ST.lexicon, decided: ST.decided });
+  ST.items = items;
+  const lex = R.entries(ST.lexicon), keeps = ST.decided.filter((d) => d.decision === 'keep');
+  const box = (n, l) => `<div class="card p-3"><div class="text-2xl font-bold">${n}</div><div class="text-xs text-slate-400">${l}</div></div>`;
+  document.getElementById('summary').innerHTML = box(ST.refused.length, '기록된 답변불가 질문') + box(items.length, '검토할 단어') + box(lex.length, '승인된 사전') + box(keeps.length, '답변불가 유지 단어') + box(ST.baseTotal + ST.cases.length, `회귀시험 문항 (기본 ${ST.baseTotal} + 승인 ${ST.cases.length})`);
+  document.getElementById('queue').innerHTML = items.length ? items.map((it, i) => `<tr data-i="${i}" class="cursor-pointer hover:bg-slate-700/50 ${CUR && CUR.table === it.table && CUR.word === it.word ? 'sel' : ''}"><td class="font-bold text-amber-200">${esc(it.word)}</td><td>${esc(it.table)}</td><td>${it.count}</td><td class="text-slate-300">${esc(it.questions.slice(0, 2).join(' / '))}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="text-slate-400 py-3">검토할 단어가 없습니다. 분석 화면에서 답변불가가 나오면 여기에 쌓입니다.</td></tr>';
+  document.querySelectorAll('#queue tr[data-i]').forEach((tr) => (tr.onclick = () => select(items[+tr.dataset.i])));
+  const caseN = (t, w) => ST.cases.filter((c) => c[1] === t && c[0].endsWith(':' + w)).length;
+  const rows = [...lex.map((e) => ({ ...e, desc: R.describe(e) })), ...keeps.map((d) => ({ table: d.table, word: d.word, kind: 'keep', desc: '⛔ 답변불가 유지' }))];
+  document.getElementById('lexList').innerHTML = rows.length ? rows.map((e, i) => `<tr><td class="font-bold">${esc(e.word)}</td><td>${esc(e.table)}</td><td>${esc(e.desc)}</td><td>${caseN(e.table, e.word)}</td><td><button data-i="${i}" class="rm btn bg-rose-900 hover:bg-rose-800">${e.kind === 'keep' ? '결정 취소' : '삭제'}</button></td></tr>`).join('') : '<tr><td colspan="5" class="text-slate-400">아직 없습니다.</td></tr>';
+  document.querySelectorAll('#lexList .rm').forEach((b) => (b.onclick = () => { const e = rows[+b.dataset.i]; if (confirm(`'${e.word}' (${e.table})를 사전에서 빼고, 관련 승인문항도 지웁니다. 회귀시험 통과 후 반영됩니다.`)) commitOp({ op: 'remove', table: e.table, word: e.word }, []); }));
+  document.getElementById('histList').innerHTML = ST.history.length ? ST.history.map((h) => `<tr><td>${esc(h.time)}</td><td>${OPNAME[h.op] || h.op}${h.op === 'add' ? ' · ' + esc(R.describe(h)) : ''}</td><td>${esc(h.word)} <span class="text-slate-500">${esc(h.table)}</span></td><td>${esc(h.reviewer)}</td><td>${h.test ? `${h.test.correct}/${h.test.total}` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="text-slate-400">아직 없습니다.</td></tr>';
+}
+
+function select(it) {
+  CUR = it; PREVIEW = null; render();
+  const prof = PROFILE.tables[it.table];
+  if (!prof) { document.getElementById('detail').innerHTML = `<p class="text-rose-300 text-sm">표 '${esc(it.table)}'가 지금 DB에 없습니다.</p>`; return; }
+  const sug = R.suggest(it.word, prof);
+  const cols = prof.columns.map((c) => c.name);
+  const textCols = prof.columns.filter((c) => Array.isArray(c.values) && c.values.length);
+  let h = `<h2 class="font-bold mb-1">② '${esc(it.word)}' 의 뜻 고르기 <span class="text-xs text-slate-400">표: ${esc(it.table)} · ${it.count}회</span></h2>`;
+  h += `<div class="text-xs text-slate-300 mb-2">질문: ${it.questions.map((q) => `<div>• ${esc(q)}</div>`).join('')}</div>`;
+  h += `<div class="text-xs font-semibold mt-2">후보 (글자 겹침 규칙, 점수 순)</div>`;
+  h += sug.length ? sug.map((s, i) => `<label class="block text-xs"><input type="radio" name="pick" value="s${i}"> ${esc(R.describe(s))} <span class="text-slate-400">— ${esc(s.why)} · 점수 ${s.score}</span></label>`).join('') : '<div class="text-xs text-slate-400">글자가 겹치는 컬럼·값이 없습니다. 아래에서 직접 고르세요.</div>';
+  h += `<div class="text-xs font-semibold mt-3">직접 고르기</div>
+    <label class="block text-xs"><input type="radio" name="pick" value="col"> 항목(컬럼) <select id="mCol" class="bg-slate-800 border border-slate-600 rounded">${cols.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+    <label class="block text-xs"><input type="radio" name="pick" value="value"> 조건(컬럼=값) <select id="mVCol" class="bg-slate-800 border border-slate-600 rounded">${textCols.map((c) => `<option>${esc(c.name)}</option>`).join('')}</select> = <select id="mVal" class="bg-slate-800 border border-slate-600 rounded"></select></label>
+    <label class="block text-xs"><input type="radio" name="pick" value="entity"> '건수'를 세는 대상(표의 행 1건)</label>
+    <label class="block text-xs"><input type="radio" name="pick" value="keep"> ⛔ 답변불가 유지 (이 단어가 나오면 앞으로도 답하지 않음, 시험 문항으로 고정)</label>`;
+  h += `<div class="mt-3"><button id="pv" class="btn bg-cyan-700 hover:bg-cyan-600">③ 이 뜻으로 질문 다시 풀어 보기</button></div><div id="pvOut" class="mt-3"></div>`;
+  const d = document.getElementById('detail'); d.innerHTML = h;
+  const fillVals = () => { const c = textCols.find((x) => x.name === document.getElementById('mVCol').value); document.getElementById('mVal').innerHTML = (c ? c.values : []).map((v) => `<option>${esc(v)}</option>`).join(''); };
+  if (textCols.length) { document.getElementById('mVCol').onchange = fillVals; fillVals(); }
+  document.getElementById('pv').onclick = () => {
+    const p = (document.querySelector('input[name=pick]:checked') || {}).value;
+    if (!p) return alert('뜻을 하나 고르세요.');
+    let op;
+    if (p[0] === 's') { const s = sug[+p.slice(1)]; op = { op: 'add', table: it.table, word: it.word, kind: s.kind, col: s.col, value: s.value }; }
+    else if (p === 'col') op = { op: 'add', table: it.table, word: it.word, kind: 'col', col: document.getElementById('mCol').value };
+    else if (p === 'value') op = { op: 'add', table: it.table, word: it.word, kind: 'value', col: document.getElementById('mVCol').value, value: document.getElementById('mVal').value };
+    else if (p === 'entity') op = { op: 'add', table: it.table, word: it.word, kind: 'entity' };
+    else op = { op: 'keep', table: it.table, word: it.word };
+    if (op.kind === 'value' && !op.value) return alert('값을 고르세요.');
+    preview(op);
+  };
+}
+
+async function preview(op) {
+  const it = CUR, out = document.getElementById('pvOut');
+  const lex = R.applyOp(ST.lexicon, op), eng = engine(lex);
+  out.innerHTML = '<div class="text-xs text-cyan-300">다시 푸는 중…</div>';
+  const res = [];
+  for (const q of it.questions) res.push(await eng.ask(q, { table: it.table }, hooks));
+  PREVIEW = { op, lexicon: lex, res };
+  const keep = op.op === 'keep';
+  const okFor = (r) => (keep ? r.grade === 'refused' : r.grade === 'estimated' || r.grade === 'confirmed');
+  let h = `<div class="text-xs mb-2">${keep ? '⛔ 답변불가 유지: 아래 질문이 지금 답변불가인지 확인하고, 앞으로도 답변불가여야 하는 질문을 고르세요.' : `해석: <b>'${esc(op.word)}' → ${esc(R.describe(op))}</b>. 결과가 맞는 질문만 체크하세요. 체크한 질문은 정답 문항으로 회귀시험에 계속 들어갑니다.`}</div>`;
+  h += res.map((r, i) => {
+    const G = KoSQL.GRADES[r.grade] || {}, rows = r.result ? r.result.rows.slice(0, 5) : [];
+    const tbl = rows.length ? `<table class="text-[11px] mt-1 border border-slate-700"><tr>${Object.keys(rows[0]).map((k) => `<th class="text-slate-400">${esc(k)}</th>`).join('')}</tr>${rows.map((row) => `<tr>${Object.values(row).map((v) => `<td>${esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</table>${r.result.rows.length > 5 ? `<div class="text-[11px] text-slate-400">… 총 ${r.result.rows.length}행</div>` : ''}` : '';
+    return `<div class="border border-slate-700 rounded-lg p-2 mb-2 text-xs">
+      <label><input type="checkbox" class="ok" data-i="${i}" ${okFor(r) ? 'checked' : 'disabled'}> <b>${esc(r.question)}</b></label> <span class="ml-2">${G.icon || ''} ${G.label || r.grade}</span>
+      ${r.explanation ? `<div class="text-slate-300">해석 · ${esc(r.explanation)}</div>` : ''}
+      ${(r.notes || []).map((n) => `<div class="text-slate-400">• ${esc(n)}</div>`).join('')}
+      ${r.reason ? `<div class="text-slate-400">이유 · ${esc(r.reason)}</div>` : ''}
+      ${r.error ? `<div class="text-rose-300">오류 · ${esc(r.error)}</div>` : ''}
+      ${r.sql ? `<div class="mono text-emerald-200 mt-1">${esc(r.sql)}</div>` : ''}${tbl}</div>`;
+  }).join('');
+  const any = res.some(okFor);
+  if (!any) h += `<div class="text-xs text-rose-300">${keep ? '지금 답변불가인 질문이 없습니다.' : '이 뜻으로는 답할 수 있게 되는 질문이 없습니다(다른 모르는 단어가 남았거나 규칙이 필요). 다른 뜻을 고르거나 답변불가 유지로 정하세요.'}</div>`;
+  h += `<div class="mt-2 text-xs flex flex-wrap gap-2 items-center">담당자 <input id="rv" class="bg-slate-800 border border-slate-600 rounded px-1 w-28" placeholder="이름(선택)"> 메모 <input id="nt" class="bg-slate-800 border border-slate-600 rounded px-1 w-56" placeholder="근거(선택)">
+    <button id="go" class="btn bg-amber-600 hover:bg-amber-500 text-black font-bold" ${any ? '' : 'disabled'}>④ 회귀시험 후 반영</button></div>`;
+  out.innerHTML = h;
+  document.getElementById('go').onclick = () => {
+    const picked = [...out.querySelectorAll('.ok:checked')].map((c) => it.questions[+c.dataset.i]);
+    if (!picked.length) return alert('체크한 질문이 없습니다.');
+    commitOp(op, picked, document.getElementById('rv').value, document.getElementById('nt').value);
+  };
+}
+
+function showTest(rep, title) {
+  const fails = rep.failures.slice(0, 50);
+  let h = `<div class="font-semibold ${rep.passed ? 'text-emerald-300' : 'text-rose-300'}">${esc(title)}: ${rep.correct}/${rep.total} 정답 · SQL 오류 ${rep.sqlErrors} · ✅확정 오답 ${rep.wrongConfirmed}</div>`;
+  h += `<div class="flex flex-wrap gap-2 mt-1">${rep.sets.map((s) => `<span class="px-2 py-0.5 rounded ${s.correct === s.total ? 'bg-emerald-900/50' : 'bg-rose-900/60'}">${esc(s.name)} ${s.correct}/${s.total}</span>`).join('')}</div>`;
+  if (fails.length) h += `<div class="mt-2">틀린 문항:</div>` + fails.map((f) => `<div class="border-l-2 border-rose-500 pl-2 mt-1"><b>[${esc(f.set)}] ${esc(f.q)}</b> → ${esc(f.outcome)}<div class="mono text-slate-400">${esc(f.sql || f.reason || '')}${f.error ? '\n' + esc(f.error) : ''}</div></div>`).join('');
+  document.getElementById('testOut').innerHTML = h;
+}
+
+async function runTests(lexicon, cases, label) {
+  const eng = engine(lexicon, ST.refDate), out = document.getElementById('testOut');
+  const sets = [...ST.sets, { name: '승인 문항', cases }];
+  return KoRegress.runSets(eng, sets, hooks, (d, n) => { if (d % 10 === 0 || d === n) out.innerHTML = `<span class="text-cyan-300">${esc(label)} 회귀시험 중… ${d}/${n}</span>`; });
+}
+
+async function commitOp(op, picked, reviewer, note) {
+  if (BUSY) return; BUSY = true;
+  const out = document.getElementById('testOut');
+  document.getElementById('testPanel').scrollIntoView({ behavior: 'smooth' });
+  try {
+    const baseVersion = ST.version, lexicon = R.applyOp(ST.lexicon, op);
+    const refEng = engine(lexicon, ST.refDate), add = [], skipped = [];
+    for (const q of picked) {
+      if (op.op === 'keep') { add.push(['답변불가유지:' + op.word, op.table, q, 'reject', null, null]); continue; }
+      const r = refEng.toSQL(q, { table: op.table });   // 정답 SQL은 시험 기준일로 만든다(시험을 언제 돌려도 같은 결과)
+      if (r.ok) add.push(['사전승인:' + op.word, op.table, q, 'set', r.sql, null]); else skipped.push(q);
+    }
+    if (op.op !== 'remove' && !add.length) { out.innerHTML = `<span class="text-rose-300">시험 기준일(${ST.refDate})로 다시 풀면 답이 나오지 않아 반영하지 않습니다: ${esc(skipped.join(' / '))}</span>`; return; }
+    const cases = [...ST.cases.filter((c) => !mine(c, op)), ...add];
+    const rep = await runTests(lexicon, cases, `'${op.word}' ${OPNAME[op.op]}`);
+    showTest(rep, `'${op.word}' ${OPNAME[op.op]} 회귀시험`);
+    if (!rep.passed) { out.insertAdjacentHTML('afterbegin', '<div class="text-rose-300 font-bold mb-1">⛔ 틀린 문항이 있어 반영하지 않았습니다. 사전은 바뀌지 않았습니다.</div>'); return; }
+    const j = await postJSON('/api/lexicon/commit', { baseVersion, op, lexicon, cases, report: { passed: rep.passed, total: rep.total, correct: rep.correct }, reviewer, note });
+    if (!j.success) { out.insertAdjacentHTML('afterbegin', `<div class="text-rose-300 font-bold mb-1">⛔ 반영하지 않음: ${esc(j.error)}</div>`); return; }
+    out.insertAdjacentHTML('afterbegin', `<div class="text-emerald-300 font-bold mb-1">✅ 반영했습니다 (${esc(OPNAME[op.op])} '${esc(op.word)}'${skipped.length ? `, 시험 기준일로 답이 안 나와 문항에서 뺀 질문 ${skipped.length}개` : ''}). 분석 화면은 새로 고치면 적용됩니다.</div>`);
+    CUR = null; document.getElementById('detail').innerHTML = '<p class="text-sm text-slate-400">왼쪽에서 단어를 고르세요.</p>';
+    await load();
+  } catch (e) {
+    out.innerHTML = `<span class="text-rose-300">오류: ${esc(e.message || e)}</span>`;
+  } finally { BUSY = false; }
+}
+
+document.getElementById('runCurrent').onclick = async () => {
+  if (BUSY) return; BUSY = true;
+  try { showTest(await runTests(ST.lexicon, ST.cases, '현재 사전'), '현재 사전 회귀시험'); } finally { BUSY = false; }
+};
+load();
+</script>
+</body>
+</html>

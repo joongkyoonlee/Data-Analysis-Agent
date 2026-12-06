@@ -25,12 +25,15 @@ AI 모델(의미연결 임베딩 모델, SQL 생성모델)은 쓰지 않습니�
 
 추가 경고: 비교 기간의 데이터가 일부만 있을 때, 결과 0건, 빈 값(NULL), 개인정보 항목.
 
-## 학습과 개선
-- 답변 불가 화면에서 모르는 단어의 뜻을 버튼으로 알려 주면 `learned_lexicon.json`에 저장되어 다음부터 바로 답합니다.
-- 모든 질문·등급·"틀렸어요" 신고가 `logs/question_log.jsonl`에 기록됩니다(이 PC에만 저장).
+## 학습과 개선 (사전 보강 순환)
+- 답변 불가가 나면 질문과 '해석하지 못한 단어'가 `logs/question_log.jsonl`에 쌓입니다(이 PC에만 저장).
+- 담당자가 머리글의 **사전 관리**(`/lexicon`, 분석기를 띄운 PC에서만 열림)에서 단어를 고르면, 글자가 겹치는 컬럼·값을 후보로 보여 줍니다(AI 모델 없음).
+- 뜻을 고르면 그 단어가 나온 질문을 다시 풀어 SQL·결과를 보여 주고, 맞는 질문만 체크해 승인합니다. '답변불가 유지'로 정할 수도 있습니다.
+- 반영 전에 기존 293문항 + 지금까지 승인한 문항을 다시 돌려 **전부 정답일 때만** `learned_lexicon.json`에 반영합니다. 승인한 질문은 `lexicon_cases.json`에 시험 문항으로 고정됩니다.
+- 사전으로 해석한 답은 항상 🟡추정으로 표시됩니다. 자세한 내용은 `docs/변경내역_2026-12-05.md`.
 
 ## 검증
-`node tests/run.js tests/<세트>.json` (Node 22 이상, 폴더 안 `business_data.db` 사용, 다른 DB는 `DB` 환경변수).
+`node tests/run_all.js` (293문항 전체, `--learned`를 붙이면 승인 사전·승인문항 포함) 또는 `node tests/run.js tests/<세트>.json` (Node 22 이상, 폴더 안 `business_data.db` 사용, 다른 DB는 `DB` 환경변수).
 세트: public_test, blind2, real3, real4, real5, holdout, original(기존 249문항), dict_check(사전 보강 24), guard_check(답변불가·오해석 방지 20). 결과는 `측정결과.md`.
 
 ## 알려진 한계

@@ -620,6 +620,12 @@
         [/(부터)/, () => ir.filters.some((f) => f.op === 'RANGE') || ir.compare],
       ];
       for (const [rx, ok] of checks) { const mm = text.match(rx); if (mm && !ok()) ir.assumptions.push(`'${mm[0]}'의 뜻을 반영하지 못했을 수 있음`); }
+      // 담당자가 승인한 사전(learned_lexicon.json)으로 해석한 말은 규칙이 아니라 사전 해석이므로 🟡추정으로 표시한다
+      for (const t of tags.filter((t) => t.src === 'lexicon')) {
+        const w = text.slice(t.start, t.end);
+        const what = t.kind === 'col' ? `항목 '${t.payload.name}'` : t.kind === 'value' ? `조건 ${t.payload.col.name}='${t.payload.value}'` : t.kind === 'entity' ? '표의 행(1건)' : '사전 지표';
+        ir.assumptions.push(`'${w}'을(를) ${what}(으)로 해석(담당자 승인 사전)`);
+      }
       ir.grade = ir.linked.length || ir.assumptions.length ? 'estimated' : 'confirmed';
       return { ok: true, ir };
     }
