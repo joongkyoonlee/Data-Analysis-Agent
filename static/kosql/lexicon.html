@@ -22,7 +22,7 @@
 <body class="text-slate-100 min-h-screen">
 <header class="border-b border-slate-800 bg-slate-900/90 px-6 py-3 flex items-center justify-between">
   <div>
-    <h1 class="text-lg font-bold">📘 사전 관리 <span class="text-xs font-normal text-slate-400">답변불가 단어 → 담당자 승인 → 회귀시험 통과 후 반영</span></h1>
+    <h1 class="text-lg font-bold">📘 사전 관리 <span class="text-xs font-normal text-slate-400">단어 등록 → 뜻 고르기 → 미리 보기 → 사전에 반영(재검증 자동)</span></h1>
     <p class="text-xs text-slate-400">AI 모델 없이 글자 겹침 규칙으로 후보만 제안합니다. 사전으로 해석한 답은 항상 🟡추정으로 표시됩니다. 시험에서 하나라도 틀리면 반영하지 않습니다.</p>
   </div>
   <a href="/" class="text-xs text-cyan-300 underline">분석 화면으로</a>
@@ -30,6 +30,36 @@
 
 <main class="max-w-7xl mx-auto p-5 space-y-5">
   <section id="summary" class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center"></section>
+
+  <section class="card p-4 text-xs text-slate-300 leading-relaxed">
+    <b class="text-sm text-slate-100">사용법</b> · 인터넷 없이 이 PC에서 모두 됩니다.
+    <ol class="list-decimal ml-5 mt-1 space-y-0.5">
+      <li><b>단어 고르기</b>: 분석 화면에서 답변불가가 난 단어는 ①에 자동으로 쌓입니다. 미리 넣고 싶은 단어는 아래 <b>새 단어 등록</b>에 단어와 예시 질문을 적으세요(엑셀로 여러 개를 한꺼번에 넣을 수도 있습니다).</li>
+      <li><b>뜻 고르기</b>: ②에서 그 단어가 가리키는 항목(컬럼)·조건(컬럼=값)·건수 대상을 고르거나 '답변불가 유지'를 고릅니다.</li>
+      <li><b>미리 보기</b>: ③ 버튼으로 예시 질문을 새 뜻으로 풀어 SQL·결과를 확인하고, 맞는 질문만 체크합니다.</li>
+      <li><b>사전에 반영</b>: 초록 버튼을 누르면 기존 질문 전체(기본 재검증 문항 + 지금까지 승인한 문항)를 자동으로 다시 풀어 보고, 모두 정답이면 바로 반영됩니다. 하나라도 틀리면 반영하지 않고 틀린 문항을 보여 줍니다.</li>
+    </ol>
+    <div class="mt-1 text-slate-400">이미 엔진이 아는 말(컬럼 이름, '가장'·'합계' 같은 규칙 단어)은 등록할 수 없습니다. 아는 말을 덮어쓰면 기존 답이 몰래 바뀔 수 있기 때문입니다. 사전으로 해석한 답은 항상 🟡추정으로 표시됩니다.</div>
+  </section>
+
+  <section class="card p-4">
+    <div class="flex items-center gap-2 mb-2"><h2 class="font-bold">새 단어 등록</h2>
+      <button id="tabOne" class="btn bg-cyan-700">직접 입력</button><button id="tabMany" class="btn bg-slate-700">엑셀·CSV로 한꺼번에</button></div>
+    <div id="paneOne" class="text-xs space-y-2">
+      <div class="flex flex-wrap gap-2 items-center">표 <select id="nTable" class="bg-slate-800 border border-slate-600 rounded px-1"></select>
+        단어 <input id="nWord" class="bg-slate-800 border border-slate-600 rounded px-1 w-32" placeholder="예: 미처리">
+        <span class="text-slate-400">예시 질문(그 단어가 들어간 질문, 한 줄에 하나)</span></div>
+      <textarea id="nQs" rows="3" class="w-full bg-slate-800 border border-slate-600 rounded p-1" placeholder="미처리 민원 건수&#10;부서별 미처리 민원"></textarea>
+      <div><button id="nGo" class="btn bg-cyan-600 hover:bg-cyan-500 font-bold">단어 확인하고 뜻 고르기 →</button> <span id="nMsg"></span></div>
+    </div>
+    <div id="paneMany" class="text-xs space-y-2 hidden">
+      <div>열: <b>표, 단어, 뜻, 컬럼, 값, 예시 질문</b> · 뜻은 <b>항목 / 조건 / 건수대상 / 답변불가</b> 중 하나 · 예시 질문이 여러 개면 <b>|</b>로 구분. <a href="/api/lexicon/template.csv" class="underline text-cyan-300">양식 내려받기</a></div>
+      <div class="flex gap-2 items-center"><input id="bFile" type="file" accept=".xlsx,.csv"> 담당자 <input id="bRv" class="bg-slate-800 border border-slate-600 rounded px-1 w-28" placeholder="이름(선택)">
+        <button id="bGo" class="btn bg-emerald-600 hover:bg-emerald-500 text-black font-bold">읽고 한꺼번에 사전에 반영</button></div>
+      <div class="text-slate-400">행마다 직접 입력과 같은 검사(아는 말 거절 → 예시 질문 풀기 → 재검증)를 거쳐, 통과한 행만 하나씩 반영합니다.</div>
+      <div id="bOut"></div>
+    </div>
+  </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
     <div class="card p-4 lg:col-span-5">
@@ -45,7 +75,7 @@
 
   <section class="card p-4" id="testPanel">
     <div class="flex items-center justify-between">
-      <h2 class="font-bold">④ 회귀시험</h2>
+      <h2 class="font-bold">④ 기존 질문 재검증</h2>
       <button id="runCurrent" class="btn bg-slate-700 hover:bg-slate-600">지금 사전으로 시험만 해 보기</button>
     </div>
     <div id="testOut" class="text-xs mt-2 text-slate-300">반영 버튼을 누르면 기존 문항 전체와 지금까지 승인한 문항을 다시 돌립니다. 모두 정답이어야 반영됩니다.</div>
@@ -83,6 +113,8 @@ const mine = (c, op) => c[1] === op.table && (c[0] === '사전승인:' + op.word
 async function load() {
   [ST, PROFILE] = await Promise.all([fetch('/api/lexicon/state').then((r) => r.json()), fetch('/api/profile').then((r) => r.json())]);
   if (ST.error) { document.getElementById('summary').innerHTML = `<div class="col-span-5 card p-3 text-rose-300 text-sm">⛔ ${esc(ST.error)}</div>`; return; }
+  const sel = document.getElementById('nTable'), keep = sel.value;
+  sel.innerHTML = Object.keys(PROFILE.tables).map((t) => `<option>${esc(t)}</option>`).join(''); if (keep) sel.value = keep;
   render();
 }
 
@@ -91,14 +123,14 @@ function render() {
   ST.items = items;
   const lex = R.entries(ST.lexicon), keeps = ST.decided.filter((d) => d.decision === 'keep');
   const box = (n, l) => `<div class="card p-3"><div class="text-2xl font-bold">${n}</div><div class="text-xs text-slate-400">${l}</div></div>`;
-  document.getElementById('summary').innerHTML = box(ST.refused.length, '기록된 답변불가 질문') + box(items.length, '검토할 단어') + box(lex.length, '승인된 사전') + box(keeps.length, '답변불가 유지 단어') + box(ST.baseTotal + ST.cases.length, `회귀시험 문항 (기본 ${ST.baseTotal} + 승인 ${ST.cases.length})`);
+  document.getElementById('summary').innerHTML = box(ST.refused.length, '기록된 답변불가 질문') + box(items.length, '검토할 단어') + box(lex.length, '승인된 사전') + box(keeps.length, '답변불가 유지 단어') + box(ST.baseTotal + ST.cases.length, `재검증 문항 (기본 ${ST.baseTotal} + 승인 ${ST.cases.length})`);
   document.getElementById('queue').innerHTML = items.length ? items.map((it, i) => `<tr data-i="${i}" class="cursor-pointer hover:bg-slate-700/50 ${CUR && CUR.table === it.table && CUR.word === it.word ? 'sel' : ''}"><td class="font-bold text-amber-200">${esc(it.word)}</td><td>${esc(it.table)}</td><td>${it.count}</td><td class="text-slate-300">${esc(it.questions.slice(0, 2).join(' / '))}</td></tr>`).join('')
     : '<tr><td colspan="4" class="text-slate-400 py-3">검토할 단어가 없습니다. 분석 화면에서 답변불가가 나오면 여기에 쌓입니다.</td></tr>';
   document.querySelectorAll('#queue tr[data-i]').forEach((tr) => (tr.onclick = () => select(items[+tr.dataset.i])));
   const caseN = (t, w) => ST.cases.filter((c) => c[1] === t && c[0].endsWith(':' + w)).length;
   const rows = [...lex.map((e) => ({ ...e, desc: R.describe(e) })), ...keeps.map((d) => ({ table: d.table, word: d.word, kind: 'keep', desc: '⛔ 답변불가 유지' }))];
   document.getElementById('lexList').innerHTML = rows.length ? rows.map((e, i) => `<tr><td class="font-bold">${esc(e.word)}</td><td>${esc(e.table)}</td><td>${esc(e.desc)}</td><td>${caseN(e.table, e.word)}</td><td><button data-i="${i}" class="rm btn bg-rose-900 hover:bg-rose-800">${e.kind === 'keep' ? '결정 취소' : '삭제'}</button></td></tr>`).join('') : '<tr><td colspan="5" class="text-slate-400">아직 없습니다.</td></tr>';
-  document.querySelectorAll('#lexList .rm').forEach((b) => (b.onclick = () => { const e = rows[+b.dataset.i]; if (confirm(`'${e.word}' (${e.table})를 사전에서 빼고, 관련 승인문항도 지웁니다. 회귀시험 통과 후 반영됩니다.`)) commitOp({ op: 'remove', table: e.table, word: e.word }, []); }));
+  document.querySelectorAll('#lexList .rm').forEach((b) => (b.onclick = () => { const e = rows[+b.dataset.i]; if (confirm(`'${e.word}' (${e.table})를 사전에서 빼고, 관련 승인문항도 지웁니다. 재검증 통과 후 반영됩니다.`)) commitOp({ op: 'remove', table: e.table, word: e.word }, []); }));
   document.getElementById('histList').innerHTML = ST.history.length ? ST.history.map((h) => `<tr><td>${esc(h.time)}</td><td>${OPNAME[h.op] || h.op}${h.op === 'add' ? ' · ' + esc(R.describe(h)) : ''}</td><td>${esc(h.word)} <span class="text-slate-500">${esc(h.table)}</span></td><td>${esc(h.reviewer)}</td><td>${h.test ? `${h.test.correct}/${h.test.total}` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="text-slate-400">아직 없습니다.</td></tr>';
 }
 
@@ -119,7 +151,13 @@ function select(it) {
     <label class="block text-xs"><input type="radio" name="pick" value="entity"> '건수'를 세는 대상(표의 행 1건)</label>
     <label class="block text-xs"><input type="radio" name="pick" value="keep"> ⛔ 답변불가 유지 (이 단어가 나오면 앞으로도 답하지 않음, 시험 문항으로 고정)</label>`;
   h += `<div class="mt-3"><button id="pv" class="btn bg-cyan-700 hover:bg-cyan-600">③ 이 뜻으로 질문 다시 풀어 보기</button></div><div id="pvOut" class="mt-3"></div>`;
+  h += `<div id="commitBar" class="mt-3 p-3 rounded-lg border border-emerald-700 bg-emerald-950/40 text-xs flex flex-wrap gap-2 items-center">
+    담당자 <input id="rv" class="bg-slate-800 border border-slate-600 rounded px-1 w-28" placeholder="이름(선택)"> 메모 <input id="nt" class="bg-slate-800 border border-slate-600 rounded px-1 w-56" placeholder="근거(선택)">
+    <button id="go" class="btn bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm px-4" disabled>✅ 재검증 후 사전에 반영</button>
+    <span id="goWhy" class="text-amber-300">먼저 뜻을 고르고 ③ 미리 보기를 하세요.</span></div>`;
   const d = document.getElementById('detail'); d.innerHTML = h;
+  if (it.preset) { const r = document.querySelector(`input[name=pick][value="${it.preset}"]`); if (r) r.checked = true; }
+  document.querySelectorAll('input[name=pick]').forEach((r) => (r.onchange = () => { const g = document.getElementById('go'); g.disabled = true; document.getElementById('goWhy').innerText = '뜻을 바꿨습니다. ③ 미리 보기를 다시 하세요.'; }));
   const fillVals = () => { const c = textCols.find((x) => x.name === document.getElementById('mVCol').value); document.getElementById('mVal').innerHTML = (c ? c.values : []).map((v) => `<option>${esc(v)}</option>`).join(''); };
   if (textCols.length) { document.getElementById('mVCol').onchange = fillVals; fillVals(); }
   document.getElementById('pv').onclick = () => {
@@ -151,7 +189,7 @@ async function preview(op) {
   PREVIEW = { op, lexicon: lex, res };
   const keep = op.op === 'keep';
   const okFor = (r) => r.stillUnknown && (keep ? r.grade === 'refused' : r.grade === 'estimated');
-  let h = `<div class="text-xs mb-2">${keep ? '⛔ 답변불가 유지: 아래 질문이 지금 답변불가인지 확인하고, 앞으로도 답변불가여야 하는 질문을 고르세요.' : `해석: <b>'${esc(op.word)}' → ${esc(R.describe(op))}</b>. 결과가 맞는 질문만 체크하세요. 체크한 질문은 정답 문항으로 회귀시험에 계속 들어갑니다.`}</div>`;
+  let h = `<div class="text-xs mb-2">${keep ? '⛔ 답변불가 유지: 아래 질문이 지금 답변불가인지 확인하고, 앞으로도 답변불가여야 하는 질문을 고르세요.' : `해석: <b>'${esc(op.word)}' → ${esc(R.describe(op))}</b>. 결과가 맞는 질문만 체크하세요. 체크한 질문은 정답 문항으로 재검증에 계속 들어갑니다.`}</div>`;
   h += res.map((r, i) => {
     const G = KoSQL.GRADES[r.grade] || {}, rows = r.result ? r.result.rows.slice(0, 5) : [];
     const tbl = rows.length ? `<table class="text-[11px] mt-1 border border-slate-700"><tr>${Object.keys(rows[0]).map((k) => `<th class="text-slate-400">${esc(k)}</th>`).join('')}</tr>${rows.map((row) => `<tr>${Object.values(row).map((v) => `<td>${esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</table>${r.result.rows.length > 5 ? `<div class="text-[11px] text-slate-400">… 총 ${r.result.rows.length}행</div>` : ''}` : '';
@@ -166,10 +204,12 @@ async function preview(op) {
   }).join('');
   const any = res.some(okFor);
   if (!any) h += `<div class="text-xs text-rose-300">${keep ? '지금 답변불가인 질문이 없습니다.' : '이 뜻으로는 답할 수 있게 되는 질문이 없습니다(다른 모르는 단어가 남았거나 규칙이 필요). 다른 뜻을 고르거나 답변불가 유지로 정하세요.'}</div>`;
-  h += `<div class="mt-2 text-xs flex flex-wrap gap-2 items-center">담당자 <input id="rv" class="bg-slate-800 border border-slate-600 rounded px-1 w-28" placeholder="이름(선택)"> 메모 <input id="nt" class="bg-slate-800 border border-slate-600 rounded px-1 w-56" placeholder="근거(선택)">
-    <button id="go" class="btn bg-amber-600 hover:bg-amber-500 text-black font-bold" ${any ? '' : 'disabled'}>④ 회귀시험 후 반영</button></div>`;
   out.innerHTML = h;
-  document.getElementById('go').onclick = () => {
+  const go = document.getElementById('go'), why = document.getElementById('goWhy');
+  go.disabled = !any;
+  why.innerText = any ? `체크한 질문 ${res.filter(okFor).length}개로 '${op.word}' ${OPNAME[op.op]}. 누르면 재검증을 돌리고, 모두 정답이면 반영합니다.` : '반영할 수 있는 질문이 없습니다(위 안내 참고).';
+  why.className = any ? 'text-emerald-200' : 'text-rose-300';
+  go.onclick = () => {
     const picked = [...out.querySelectorAll('.ok:checked')].map((c) => it.questions[+c.dataset.i]);
     if (!picked.length) return alert('체크한 질문이 없습니다.');
     commitOp(op, picked, document.getElementById('rv').value, document.getElementById('nt').value);
@@ -187,7 +227,26 @@ function showTest(rep, title) {
 async function runTests(lexicon, cases, label) {
   const eng = engine(lexicon, ST.refDate), out = document.getElementById('testOut');
   const sets = [...ST.sets, { name: '승인 문항', cases }];
-  return KoRegress.runSets(eng, sets, hooks, (d, n) => { if (d % 10 === 0 || d === n) out.innerHTML = `<span class="text-cyan-300">${esc(label)} 회귀시험 중… ${d}/${n}</span>`; });
+  return KoRegress.runSets(eng, sets, hooks, (d, n) => { if (d % 10 === 0 || d === n) out.innerHTML = `<span class="text-cyan-300">${esc(label)} 재검증 중… ${d}/${n}</span>`; });
+}
+
+// 반영 한 건: 승인문항 만들기 → 재검증 → 서버 검사 후 저장. 결과 {ok, msg, rep}
+async function doCommit(op, picked, reviewer, note, label) {
+  const baseVersion = ST.version, lexicon = R.applyOp(ST.lexicon, op);
+  const refEng = engine(lexicon, ST.refDate), add = [], skipped = [];
+  for (const q of picked) {
+    if (op.op === 'keep') { add.push(['답변불가유지:' + op.word, op.table, q, 'reject', null, null]); continue; }
+    const r = refEng.toSQL(q, { table: op.table });   // 정답 SQL은 시험 기준일로 만든다(시험을 언제 돌려도 같은 결과)
+    if (r.ok && r.sql) add.push(['사전승인:' + op.word, op.table, q, 'set', r.sql, null]); else skipped.push(q);
+  }
+  if (op.op !== 'remove' && !add.length) return { ok: false, msg: `시험 기준일(${ST.refDate})로 다시 풀면 답이 나오지 않아 반영하지 않습니다: ${skipped.join(' / ')}` };
+  const cases = [...ST.cases.filter((c) => !mine(c, op)), ...add];
+  const rep = await runTests(lexicon, cases, label || `'${op.word}' ${OPNAME[op.op]}`);
+  if (!rep.passed) return { ok: false, rep, msg: `재검증 ${rep.correct}/${rep.total} — 틀린 문항이 있어 반영하지 않았습니다. 사전은 바뀌지 않았습니다.` };
+  const j = await postJSON('/api/lexicon/commit', { baseVersion, op, lexicon, cases, report: { passed: rep.passed, total: rep.total, correct: rep.correct }, reviewer, note });
+  if (!j.success) return { ok: false, rep, msg: '반영하지 않음: ' + j.error };
+  await load();
+  return { ok: true, rep, msg: `반영했습니다 (${OPNAME[op.op]} '${op.word}', 재검증 ${rep.correct}/${rep.total}${skipped.length ? `, 시험 기준일로 답이 안 나와 뺀 질문 ${skipped.length}개` : ''}). 분석 화면은 새로 고치면 적용됩니다.` };
 }
 
 async function commitOp(op, picked, reviewer, note) {
@@ -195,31 +254,95 @@ async function commitOp(op, picked, reviewer, note) {
   const out = document.getElementById('testOut');
   document.getElementById('testPanel').scrollIntoView({ behavior: 'smooth' });
   try {
-    const baseVersion = ST.version, lexicon = R.applyOp(ST.lexicon, op);
-    const refEng = engine(lexicon, ST.refDate), add = [], skipped = [];
-    for (const q of picked) {
-      if (op.op === 'keep') { add.push(['답변불가유지:' + op.word, op.table, q, 'reject', null, null]); continue; }
-      const r = refEng.toSQL(q, { table: op.table });   // 정답 SQL은 시험 기준일로 만든다(시험을 언제 돌려도 같은 결과)
-      if (r.ok) add.push(['사전승인:' + op.word, op.table, q, 'set', r.sql, null]); else skipped.push(q);
-    }
-    if (op.op !== 'remove' && !add.length) { out.innerHTML = `<span class="text-rose-300">시험 기준일(${ST.refDate})로 다시 풀면 답이 나오지 않아 반영하지 않습니다: ${esc(skipped.join(' / '))}</span>`; return; }
-    const cases = [...ST.cases.filter((c) => !mine(c, op)), ...add];
-    const rep = await runTests(lexicon, cases, `'${op.word}' ${OPNAME[op.op]}`);
-    showTest(rep, `'${op.word}' ${OPNAME[op.op]} 회귀시험`);
-    if (!rep.passed) { out.insertAdjacentHTML('afterbegin', '<div class="text-rose-300 font-bold mb-1">⛔ 틀린 문항이 있어 반영하지 않았습니다. 사전은 바뀌지 않았습니다.</div>'); return; }
-    const j = await postJSON('/api/lexicon/commit', { baseVersion, op, lexicon, cases, report: { passed: rep.passed, total: rep.total, correct: rep.correct }, reviewer, note });
-    if (!j.success) { out.insertAdjacentHTML('afterbegin', `<div class="text-rose-300 font-bold mb-1">⛔ 반영하지 않음: ${esc(j.error)}</div>`); return; }
-    out.insertAdjacentHTML('afterbegin', `<div class="text-emerald-300 font-bold mb-1">✅ 반영했습니다 (${esc(OPNAME[op.op])} '${esc(op.word)}'${skipped.length ? `, 시험 기준일로 답이 안 나와 문항에서 뺀 질문 ${skipped.length}개` : ''}). 분석 화면은 새로 고치면 적용됩니다.</div>`);
-    CUR = null; document.getElementById('detail').innerHTML = '<p class="text-sm text-slate-400">왼쪽에서 단어를 고르세요.</p>';
-    await load();
+    const r = await doCommit(op, picked, reviewer, note);
+    if (r.rep) showTest(r.rep, `'${op.word}' ${OPNAME[op.op]} 재검증`); else out.innerHTML = '';
+    out.insertAdjacentHTML('afterbegin', `<div class="${r.ok ? 'text-emerald-300' : 'text-rose-300'} font-bold mb-1">${r.ok ? '✅' : '⛔'} ${esc(r.msg)}</div>`);
+    if (r.ok) { CUR = null; document.getElementById('detail').innerHTML = '<p class="text-sm text-slate-400">왼쪽에서 단어를 고르세요.</p>'; render(); }
   } catch (e) {
     out.innerHTML = `<span class="text-rose-300">오류: ${esc(e.message || e)}</span>`;
   } finally { BUSY = false; }
 }
 
+// ───────── 새 단어 등록 ─────────
+const KIND = { '항목': 'col', '컬럼': 'col', '조건': 'value', '값': 'value', '건수대상': 'entity', '건수 대상': 'entity', '답변불가': 'keep', '답변불가 유지': 'keep' };
+/** 지금 엔진으로 예시 질문을 풀어, 이 단어 때문에 답변불가인 질문만 고른다. 아는 말이면 여기서 막힌다. */
+function checkWord(table, word, qs) {
+  const now = engine(ST.lexicon), good = [], why = [];
+  if (!/^[가-힣A-Za-z0-9]{2,20}$/.test(word)) return { good, why: ['단어는 한글·영문·숫자 2~20자로 적으세요.'] };
+  for (const q of qs) {
+    if (!q.includes(word)) { why.push(`'${q}': 단어 '${word}'가 들어 있지 않습니다.`); continue; }
+    const r = now.toSQL(q, { table });
+    if (!r.ok && (r.unknown || []).includes(word)) good.push(q);
+    else if (r.ok) why.push(`'${q}': 지금도 규칙으로 답합니다 → '${word}'는 이미 아는 말이라 등록하지 않습니다.`);
+    else why.push(`'${q}': 답변불가이지만 '${word}' 때문이 아닙니다(${r.reason || ''}).`);
+  }
+  return { good, why };
+}
+async function registerWord(table, word, qs) {
+  const { good, why } = checkWord(table, word, qs);
+  if (!good.length) return { ok: false, msg: why.join(' ') || '예시 질문을 적으세요.' };
+  const j = await postJSON('/api/lexicon/probe', { table, word, questions: good });
+  if (!j.success) return { ok: false, msg: j.error };
+  await load();
+  const it = ST.items.find((x) => x.table === table && x.word === word);
+  if (!it) return { ok: false, msg: `'${word}'를 검토 목록에서 찾지 못했습니다(이미 사전에 있거나 답변불가 유지로 정한 단어일 수 있습니다).` };
+  return { ok: true, it, why };
+}
+document.getElementById('tabOne').onclick = () => { paneOne.classList.remove('hidden'); paneMany.classList.add('hidden'); tabOne.className = 'btn bg-cyan-700'; tabMany.className = 'btn bg-slate-700'; };
+document.getElementById('tabMany').onclick = () => { paneMany.classList.remove('hidden'); paneOne.classList.add('hidden'); tabMany.className = 'btn bg-cyan-700'; tabOne.className = 'btn bg-slate-700'; };
+document.getElementById('nGo').onclick = async () => {
+  const msg = document.getElementById('nMsg');
+  const table = nTable.value, word = nWord.value.trim(), qs = nQs.value.split('\n').map((x) => x.trim()).filter(Boolean);
+  msg.className = 'text-cyan-300'; msg.innerText = '확인 중…';
+  const r = await registerWord(table, word, qs);
+  if (!r.ok) { msg.className = 'text-rose-300'; msg.innerText = '⛔ ' + r.msg; return; }
+  msg.className = 'text-emerald-300'; msg.innerText = `✅ 등록할 수 있는 단어입니다. 아래 ②에서 뜻을 고르세요.${r.why.length ? ' (제외한 질문: ' + r.why.join(' ') + ')' : ''}`;
+  select(r.it); document.getElementById('detail').scrollIntoView({ behavior: 'smooth' });
+};
+document.getElementById('bGo').onclick = async () => {
+  if (BUSY) return;
+  const f = document.getElementById('bFile').files[0], out = document.getElementById('bOut');
+  if (!f) return alert('파일을 고르세요.');
+  const fd = new FormData(); fd.append('file', f);
+  const j = await (await fetch('/api/lexicon/parse-batch', { method: 'POST', body: fd })).json();
+  if (!j.success) { out.innerHTML = `<div class="text-rose-300">⛔ ${esc(j.error)}</div>`; return; }
+  BUSY = true; const res = [];
+  const draw = () => (out.innerHTML = `<table class="w-full mt-2"><tr class="text-slate-400 text-left"><th>표</th><th>단어</th><th>뜻</th><th>결과</th></tr>${j.rows.map((row, i) => `<tr><td>${esc(row['표'])}</td><td class="font-bold">${esc(row['단어'])}</td><td>${esc(row['뜻'])} ${esc(row['컬럼'])}${row['값'] ? '=' + esc(row['값']) : ''}</td><td class="${res[i] ? (res[i].ok ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-400'}">${res[i] ? (res[i].ok ? '✅ ' : '⛔ ') + esc(res[i].msg) : (i === res.length ? '진행 중…' : '대기')}</td></tr>`).join('')}</table>${j.truncated ? '<div class="text-amber-300">200행까지만 읽었습니다.</div>' : ''}`);
+  draw();
+  try {
+    for (const row of j.rows) {
+      const table = row['표'], word = row['단어'], kind = KIND[row['뜻']];
+      let r;
+      if (!kind) r = { ok: false, msg: `뜻 '${row['뜻']}'을 모릅니다(항목/조건/건수대상/답변불가).` };
+      else if (!PROFILE.tables[table]) r = { ok: false, msg: `표 '${table}'가 없습니다.` };
+      else {
+        const op = kind === 'keep' ? { op: 'keep', table, word } : { op: 'add', table, word, kind, ...(kind !== 'entity' ? { col: row['컬럼'] } : {}), ...(kind === 'value' ? { value: row['값'] } : {}) };
+        const col = PROFILE.tables[table].columns.find((c) => c.name === op.col);
+        const reg = (kind !== 'keep' && kind !== 'entity' && !col) ? { ok: false, msg: `컬럼 '${row['컬럼']}'가 표에 없습니다.` }
+          : (kind === 'value' && col.values && !col.values.map(String).includes(op.value)) ? { ok: false, msg: `값 '${op.value}'가 컬럼 '${op.col}'에 없습니다.` }
+          : await registerWord(table, word, row['예시 질문']);
+        if (!reg.ok) r = reg;
+        else {
+          {
+            // 미리 보기와 같은 기준: 새 뜻으로 🟡추정 답이 나오는 질문(답변불가 유지면 여전히 답변불가인 질문)만 승인 문항으로
+            const eng = engine(R.applyOp(ST.lexicon, op)), picked = [];
+            for (const q of reg.it.questions) { const a = eng.toSQL(q, { table }); if (kind === 'keep' ? !a.ok : (a.ok && a.ir.grade === 'estimated')) picked.push(q); }
+            r = picked.length ? await doCommit(op, picked, document.getElementById('bRv').value, '엑셀 일괄 등록', `[${res.length + 1}/${j.rows.length}] '${word}'`)
+                              : { ok: false, msg: '이 뜻으로 답이 나오는 예시 질문이 없습니다(다른 모르는 말이 남았을 수 있음).' };
+          }
+        }
+      }
+      res.push(r); draw();
+    }
+    const n = res.filter((x) => x.ok).length;
+    out.insertAdjacentHTML('afterbegin', `<div class="font-bold ${n === res.length ? 'text-emerald-300' : 'text-amber-300'}">${res.length}행 중 ${n}행 반영, ${res.length - n}행 반영 안 함</div>`);
+  } catch (e) { out.insertAdjacentHTML('afterbegin', `<div class="text-rose-300">오류: ${esc(e.message || e)}</div>`); }
+  finally { BUSY = false; }
+};
+
 document.getElementById('runCurrent').onclick = async () => {
   if (BUSY) return; BUSY = true;
-  try { showTest(await runTests(ST.lexicon, ST.cases, '현재 사전'), '현재 사전 회귀시험'); } finally { BUSY = false; }
+  try { showTest(await runTests(ST.lexicon, ST.cases, '현재 사전'), '현재 사전 재검증'); } finally { BUSY = false; }
 };
 load();
 </script>

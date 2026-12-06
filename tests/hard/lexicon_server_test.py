@@ -73,6 +73,21 @@ code, j = post({"baseVersion": s['version'], "op": OP3, "lexicon": {"valueSynony
 chk('삭제 반영', code == 200, str(j)[:100])
 s = st(); chk('삭제 후 큐에 다시 등장', any(d['word']=='미처리' for d in s['decided']) is False)
 chk('이력 3건 + 백업', len(s['history']) == 3 and len([f for f in os.listdir('lexicon_history') if f.startswith('backup_')]) == 2)
+# 새 단어 직접 등록·일괄 등록 API
+import io
+pr = lambda body, remote='127.0.0.1': c.post('/api/lexicon/probe', json=body, environ_base={'REMOTE_ADDR': remote})
+chk('직접 등록: 다른 PC 차단', pr({"table":"complaints","word":"급행","questions":["급행 민원 건수"]}, '10.0.0.5').status_code == 403)
+chk('직접 등록: 컬럼 이름 거절', pr({"table":"complaints","word":"status","questions":["status 건수"]}).status_code == 400)
+chk('직접 등록: 단어 없는 질문 거절', pr({"table":"complaints","word":"급행","questions":["민원 건수"]}).status_code == 400)
+chk('직접 등록: 없는 표 거절', pr({"table":"없는표","word":"급행","questions":["급행 건수"]}).status_code == 400)
+chk('직접 등록: 질문 21개 거절', pr({"table":"complaints","word":"급행","questions":["급행 %d" % i for i in range(21)]}).status_code == 400)
+r = pr({"table":"complaints","word":"급행","questions":["급행 민원 건수"]}); chk('직접 등록: 정상 기록', r.status_code == 200 and any(d.get('word') == '급행' for d in [{"word": w} for e in st()['refused'] for w in e.get('unknown', [])]))
+chk('양식 내려받기', c.get('/api/lexicon/template.csv').status_code == 200 and '예시 질문' in c.get('/api/lexicon/template.csv').get_data(as_text=True))
+pb = lambda data, name: c.post('/api/lexicon/parse-batch', data={'file': (io.BytesIO(data), name)}, content_type='multipart/form-data')
+chk('일괄: 열 부족 거절', pb('표,단어\ncomplaints,급행\n'.encode('utf-8'), 'a.csv').status_code == 400)
+chk('일괄: 형식 거절', pb(b'abc', 'a.txt').status_code == 400)
+j = pb('표,단어,뜻,컬럼,값,예시 질문\ncomplaints,급행,조건,priority,높음,급행 민원 건수 | 부서별 급행 민원\n'.encode('cp949'), 'a.csv').get_json()
+chk('일괄: CP949 CSV 읽기·질문 나누기', j.get('success') and j['rows'][0]['예시 질문'] == ['급행 민원 건수', '부서별 급행 민원'], str(j)[:120])
 # 파일 깨짐 대비: 사전 파일이 깨지면?
 open('learned_lexicon.json','w').write('{broken')
 r = c.get('/api/profile'); chk('사전 파일이 깨져도 분석 화면 정보는 열림', r.status_code == 200)
