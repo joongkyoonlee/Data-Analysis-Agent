@@ -740,6 +740,8 @@ HTML_TEMPLATE = """
             if (d && m) out.push(`${josa(m.name, '이', '가')} 가장 ${m.defaultAgg === 'AVG' ? '높은' : '많은'} ${strip(d.name)}`);
             if (dt) out.push(m ? `월별 ${m.name} 추이` : '월별 건수 추이');
             if (d && d.values[0] && m) out.push(`${d.values[0]} ${m.name} ${agg}`);
+            out.push('항목 목록 보여줘');
+            if (m) out.push('기초 통계');
             return out;
         }
 
@@ -773,7 +775,8 @@ HTML_TEMPLATE = """
                 const res = await fetch('/upload', { method: 'POST', body: formData });
                 const json = await res.json();
                 if (json.success) {
-                    box.innerHTML += `<div class="text-emerald-400">✅ 업로드 성공! 새 테이블 생성됨: <b>${json.table_name}</b> (총 ${json.row_count}건)</div>`;
+                    box.innerHTML += `<div class="text-emerald-400">✅ 업로드 성공! 새 테이블 생성됨: <b>${esc(json.table_name)}</b> (총 ${json.row_count}건)</div>`;
+                    for (const n of (json.notes || [])) box.innerHTML += `<div class="text-amber-300">• ${esc(n)}</div>`;
                     await initEngine(true);
                     await loadTables();
                     document.getElementById('tableSelector').value = json.table_name;
@@ -860,7 +863,7 @@ HTML_TEMPLATE = """
                 if (r.sql) { document.getElementById('sqlContainer').classList.remove('hidden'); document.getElementById('sqlOutput').innerText = r.sql; document.getElementById('engineBadge').innerText = r.engine || ''; }
                 logStep('결과', `${(KoSQL.GRADES[r.grade]||{}).icon || ''} ${(KoSQL.GRADES[r.grade]||{}).label || r.grade}${r.result ? ` · ${r.result.rows.length}행` : ''}`, r.grade === 'confirmed' ? 'text-emerald-400' : 'text-amber-300');
                 renderGrade(r);
-                const fin = await postJSON('/api/finalize', {question, table: r.table, sql: r.sql, engine: r.engine, grade: r.grade, explanation: r.explanation,
+                const fin = await postJSON('/api/finalize', {question, table: r.table, sql: r.sql, engine: r.engine, intent: r.intent || '', grade: r.grade, explanation: r.explanation,
                     notes: r.notes, warnings: r.warnings, error: r.error, reason: r.reason, unknown: r.unknown || [], columns: r.result ? r.result.columns : [], rows: r.result ? r.result.rows : []});
                 statusEl.innerHTML = '<span class="text-emerald-400 font-medium">분석 완료</span>';
                 renderFullResults(fin);
@@ -874,7 +877,7 @@ HTML_TEMPLATE = """
         function renderFullResults(data) {
             const rec = data.chart_recommendation;
             document.getElementById('chartIcon').innerText = rec.recommended_icon || '📊';
-            document.getElementById('chartCategoryTitle').innerText = `${rec.category} 차트`;
+            document.getElementById('chartCategoryTitle').innerText = rec.chart_type === 'none' ? `${rec.category} (표로 보기)` : `${rec.category} 차트`;
             document.getElementById('chartCategoryDesc').innerText = rec.reason;
             document.getElementById('chartBadge').innerText = `${rec.category} 유형`;
 
@@ -895,7 +898,8 @@ HTML_TEMPLATE = """
                 headTr.appendChild(th);
             });
 
-            data.rows.slice(0, 15).forEach(row => {
+            const showN = data.overview ? 300 : 15;   // 기초 통계·항목 목록은 항목 전체를 보여준다
+            data.rows.slice(0, showN).forEach(row => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-800/40 transition';
                 row.forEach(val => {
@@ -913,7 +917,7 @@ HTML_TEMPLATE = """
         function renderChart(data) {
             const ctx = document.getElementById('businessChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
-            if (!data.rows || !data.rows.length) { chartInstance = null; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); return; }
+            if (!data.rows || !data.rows.length || data.chart_recommendation.chart_type === 'none') { chartInstance = null; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); return; }
             if (data.columns.length === 1 && data.rows.length === 1) {   // 단일 값은 차트 대신 큰 숫자로
                 chartInstance = null; document.getElementById("chartCategoryTitle").innerText = "단일 값 결과";
                 document.getElementById('chartCategoryDesc').innerText = '하나의 숫자이므로 차트를 그리지 않습니다.';
@@ -1041,15 +1045,80 @@ def set_active_table():
         return jsonify({"success": True, "active": t})
     return jsonify({"success": False, "error": "Table not found"}), 404
 
-def read_csv_any_encoding(filepath):
+def read_csv_any_encoding(filepath, **kw):
     """한국 공공데이터 CSV는 CP949(EUC-KR)인 경우가 많아 인코딩을 순서대로 시도한다."""
     last_err = None
     for enc in ("utf-8-sig", "cp949", "euc-kr", "utf-16"):
         try:
-            return pd.read_csv(filepath, encoding=enc)
+            return pd.read_csv(filepath, encoding=enc, **kw)
         except (UnicodeDecodeError, UnicodeError) as e:
             last_err = e
     raise ValueError(f"CSV 인코딩을 인식하지 못했습니다: {last_err}")
+
+
+_NUM_TEXT = re.compile(r"^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$")
+
+def _is_blank(v):
+    return v is None or (isinstance(v, float) and math.isnan(v)) or (isinstance(v, str) and not v.strip())
+
+def _is_label(v):
+    """머리글 칸으로 볼 수 있는 값: 숫자가 아닌 글자"""
+    return isinstance(v, str) and v.strip() != "" and not _NUM_TEXT.match(v.strip())
+
+def find_header_row(raw, scan=30):
+    """엑셀 위쪽의 제목·빈 줄·합계 줄을 건너뛰고 머리글 줄을 찾는다. 글자 칸이 가장 많고(2칸 이상),
+    채워진 칸의 60% 이상이 글자이며, 글자가 서로 겹치지 않는 첫 줄. 못 찾으면 None."""
+    best, best_n = None, 1
+    for i in range(min(scan, len(raw))):
+        vals = [v for v in raw.iloc[i].tolist() if not _is_blank(v)]
+        labels = [str(v).strip() for v in vals if _is_label(v)]
+        if len(labels) > best_n and len(labels) >= 0.6 * len(vals) and len(set(labels)) >= 0.9 * len(labels):
+            best, best_n = i, len(labels)
+    return best
+
+def tidy_frame(df, raw_reader):
+    """업로드 표 정리: (1) 머리글이 대부분 'Unnamed: n'이면 머리글 줄을 다시 찾는다
+    (2) 완전히 빈 줄·빈 열 제거 (3) 숫자만 든 글자 열을 숫자로 (4) 같은 이름 열은 _2, _3 … 붙임. 바꾼 내용은 notes로 알린다."""
+    notes = []
+    cols = [str(c) for c in df.columns]
+    if cols and sum(c.startswith("Unnamed:") for c in cols) * 2 >= len(cols):
+        raw = raw_reader()
+        h = find_header_row(raw)
+        if h is not None:
+            head = raw.iloc[h].tolist()
+            df = raw.iloc[h + 1:].reset_index(drop=True)
+            df.columns = [("" if _is_blank(v) else str(v).strip()) for v in head]
+            notes.append(f"엑셀 {h + 1}번째 줄을 머리글로 읽었습니다(위의 {h}줄은 제목·빈 줄·합계로 보고 건너뜀). 머리글이 맞는지 '항목 목록 보여줘'로 확인하세요.")
+    n_rows, n_cols = df.shape
+    df = df.dropna(how="all")
+    keep = [not (str(c).startswith("Unnamed:") or str(c) == "") or df.iloc[:, j].notna().any() for j, c in enumerate(df.columns)]
+    df = df.iloc[:, [j for j, k in enumerate(keep) if k]]
+    if n_rows - len(df):
+        notes.append(f"완전히 빈 줄 {n_rows - len(df)}개를 뺐습니다.")
+    if n_cols - df.shape[1]:
+        notes.append(f"이름도 값도 없는 빈 열 {n_cols - df.shape[1]}개를 뺐습니다.")
+    names, seen = [], {}
+    for i, c in enumerate(df.columns):
+        c = str(c).strip() or f"col_{i + 1}"
+        seen[c] = seen.get(c, 0) + 1
+        names.append(c if seen[c] == 1 else f"{c}_{seen[c]}")
+    df.columns = names
+    df = df.copy()
+    for c in df.columns:
+        col = df[c]
+        if pd.api.types.is_numeric_dtype(col):
+            continue
+        vals = [v for v in col.tolist() if not _is_blank(v)]
+        if not vals:
+            continue
+        dash = sum(1 for v in vals if isinstance(v, str) and v.strip() == "-")
+        ok = all((isinstance(v, (int, float)) and not isinstance(v, bool)) or (isinstance(v, str) and _NUM_TEXT.match(v.strip())) for v in vals if not (isinstance(v, str) and v.strip() == "-"))
+        if ok and len(vals) > dash:
+            df[c] = [None if _is_blank(v) or (isinstance(v, str) and v.strip() == "-") else (float(str(v).replace(",", "")) if isinstance(v, str) else v) for v in col.tolist()]
+            df[c] = pd.to_numeric(df[c])
+            if dash:
+                notes.append(f"'{c}'의 '-' {dash}칸은 빈 값으로 보고 숫자 열로 읽었습니다.")
+    return df, notes
 
 
 @app.route('/upload', methods=['POST'])
@@ -1074,7 +1143,15 @@ def upload_file():
 
     try:
         df = read_csv_any_encoding(filepath) if ext == '.csv' else pd.read_excel(filepath)
-        df.columns = [str(c).strip() or f"col_{i + 1}" for i, c in enumerate(df.columns)]
+        raw_reader = (lambda: read_csv_any_encoding(filepath, header=None)) if ext == '.csv' else (lambda: pd.read_excel(filepath, header=None))
+        df, notes = tidy_frame(df, raw_reader)
+        if ext == '.xlsx':
+            try:
+                sheets = pd.ExcelFile(filepath).sheet_names
+                if len(sheets) > 1:
+                    notes.append(f"시트 {len(sheets)}개 중 첫 시트('{sheets[0]}')만 읽었습니다.")
+            except Exception:
+                pass
 
         table_name = re.sub(r"_+", "_", "".join(c if c.isalnum() else "_" for c in base_name)).strip("_").lower()
         if not table_name or table_name[0].isdigit():
@@ -1092,7 +1169,8 @@ def upload_file():
             "success": True,
             "table_name": table_name,
             "row_count": len(df),
-            "columns": list(df.columns)
+            "columns": list(df.columns),
+            "notes": notes
         })
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
@@ -1190,6 +1268,28 @@ GRADE_TEXT = {
     "refused": "⛔ 답변 불가 — 정확히 답할 수 없어 답하지 않았습니다.",
 }
 
+def overview_insight(intent, columns, rows):
+    """기초 통계·항목 목록 결과 요약. 결과 표에 있는 숫자만 다시 말한다(새 계산·추정 없음)."""
+    head = "💡 **요약**\n"
+    ix = {c: i for i, c in enumerate(columns)}
+    out = []
+    if intent == "schema":
+        kinds = {}
+        for r in rows:
+            kinds[r[ix["유형"]]] = kinds.get(r[ix["유형"]], 0) + 1
+        out.append(f"1. **항목 수**: 총 **{len(rows)}개** ({', '.join(f'{k} {v}개' for k, v in kinds.items())})")
+    else:
+        out.append(f"1. **대상 항목**: **{len(rows)}개**")
+    if "빈 값" in ix:
+        miss = [(r[0] if intent != "schema" else r[ix["항목"]], r[ix["빈 값"]]) for r in rows if _num(r[ix["빈 값"]]) and r[ix["빈 값"]] > 0]
+        miss.sort(key=lambda x: -x[1])
+        out.append(f"{len(out) + 1}. **빈 값 있는 항목**: " + (", ".join(f"{n} {v:,}건" for n, v in miss[:8]) + (f" 외 {len(miss) - 8}개" if len(miss) > 8 else "") if miss else "없음"))
+    if intent == "schema" and "고유값 수" in ix and "건수" in ix:
+        single = [r[ix["항목"]] for r in rows if r[ix["고유값 수"]] == 1]
+        if single:
+            out.append(f"{len(out) + 1}. **값이 하나뿐인 항목**: {', '.join(map(str, single[:8]))}{' …' if len(single) > 8 else ''} (분석에 쓸 정보가 없음)")
+    return head + "\n".join(out)
+
 @app.route('/api/finalize', methods=['POST'])
 def api_finalize():
     """kosql 결과를 차트·인사이트·보고서용 세션으로 정리한다. 검증등급·경고는 보고서에도 그대로 들어간다."""
@@ -1204,13 +1304,19 @@ def api_finalize():
     for w in j.get("warnings") or []: head.append(f"• ⚠ 데이터 주의: {w}")
     if j.get("error"): head.append(f"• ❌ 오류 내용: {j['error']}")
     if j.get("reason"): head.append(f"• 답변하지 않은 이유: {j['reason']}")
-    chart_rec = recommend_chart_category(columns, rows, j.get("question", "")) if rows else {"category": "결과 없음", "reason": "표시할 결과가 없습니다.", "recommended_icon": "⛔"}
-    body = generate_business_insight(j.get("question", ""), columns, rows, chart_rec) if rows else ""
+    intent = j.get("intent") or ""
+    if rows and intent in ("profile", "schema"):
+        chart_rec = {"category": "기초 통계" if intent == "profile" else "항목 목록", "chart_type": "none", "recommended_icon": "🧾",
+                     "reason": "항목마다 단위가 달라 한 차트에 그리지 않고 표로 보여줍니다.", "x_axis": columns[0], "y_axis": columns[0]}
+        body = overview_insight(intent, columns, rows)
+    else:
+        chart_rec = recommend_chart_category(columns, rows, j.get("question", "")) if rows else {"category": "결과 없음", "reason": "표시할 결과가 없습니다.", "recommended_icon": "⛔"}
+        body = generate_business_insight(j.get("question", ""), columns, rows, chart_rec) if rows else ""
     current_session = {
         "question": j.get("question", ""), "sql": j.get("sql") or "", "engine_used": f"{j.get('engine', '')} / {GRADE_TEXT.get(grade, grade).split(' — ')[0]}",
         "table_name": j.get("table", ""), "columns": columns, "rows": rows,
         "chart_recommendation": chart_rec, "business_insights": "\n".join(head) + ("\n\n" + body if body else ""),
-        "grade": grade,
+        "grade": grade, "overview": intent in ("profile", "schema"),
     }
     log_question({"type": "answer", "question": j.get("question"), "table": j.get("table"), "grade": grade, "engine": j.get("engine"),
                   "sql": j.get("sql"), "reason": j.get("reason"), "error": j.get("error"), "rows": len(rows),

@@ -7,7 +7,7 @@ const R = require('../../static/kosql/lexreview.js');
 const { runCase } = require('../../static/kosql/regress.js');
 const { openDb, addTables, hooksFor } = require('../lib_db.js');
 const db = openDb(), H = hooksFor(db);
-const SETS=['original','public_test','holdout','blind2','real3','real4','real5','dict_check','guard_check'];
+const SETS=['original','public_test','holdout','blind2','real3','real4','real5','dict_check','guard_check','overview_check'];
 const cases = SETS.flatMap(n=>require('../'+n+'.json'));
 const base = addTables(new KoSQL({refDate:'2026-12-03'}), db);
 const mk = (lex)=>addTables(new KoSQL({refDate:'2026-12-03',lexicon:lex}),db);

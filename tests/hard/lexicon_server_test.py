@@ -7,6 +7,8 @@ shutil.copytree(SRC, TMP, ignore=shutil.ignore_patterns('.git', 'wheels', 'logs'
 os.chdir(TMP); sys.path.insert(0, TMP)
 os.environ['OPEN_BROWSER'] = '0'
 import app as A
+from lexicon_admin import TEST_SETS
+BASE = sum(len(json.load(open(os.path.join('tests', n + '.json'), encoding='utf-8'))) for n in TEST_SETS)   # 기본 회귀시험 문항 수(세트가 늘어도 맞게)
 c = A.app.test_client()
 res = []
 def chk(name, cond, extra=''):
@@ -22,7 +24,7 @@ s = st(); chk('깨진 로그 줄이 있어도 상태 조회', len(s['refused']) 
 OP = {"op":"add","table":"complaints","word":"미처리","kind":"value","col":"status","value":"처리중"}
 lex = {"valueSynonyms":{"complaints":{"미처리":["status","처리중"]}}}
 case = ["사전승인:미처리","complaints","미처리 민원 건수","set","SELECT COUNT(*) AS \"건수\" FROM \"complaints\" WHERE \"status\" = '처리중';",None]
-good = lambda **k: {"baseVersion": s['version'], "op": OP, "lexicon": lex, "cases": [case], "report": {"passed": True, "total": 294, "correct": 294}, **k}
+good = lambda **k: {"baseVersion": s['version'], "op": OP, "lexicon": lex, "cases": [case], "report": {"passed": True, "total": BASE + 1, "correct": BASE + 1}, **k}
 def post(body, remote='127.0.0.1'):
     r = c.post('/api/lexicon/commit', json=body, environ_base={'REMOTE_ADDR': remote}); return r.status_code, (r.get_json(silent=True) or {})
 # 원격 차단
@@ -41,8 +43,8 @@ bad = [
  ('기록에 없는 단어(아는 말 덮어쓰기)', good(op={**OP, "word":"민원"})),
  ('종류 이상', good(op={**OP, "kind":"sql"})),
  ('사전 불일치', good(lexicon={})), ('사전에 다른 단어 끼워 넣기', good(lexicon={**lex, "columnAliases":{"complaints":{"악성":"region"}}})),
- ('시험 실패', good(report={"passed":False,"total":294,"correct":293})), ('문항 수 축소', good(report={"passed":True,"total":293,"correct":293})),
- ('report 없음', good(report=None)), ('승인 문항 0개', good(cases=[], report={"passed":True,"total":293,"correct":293})),
+ ('시험 실패', good(report={"passed":False,"total":BASE + 1,"correct":BASE})), ('문항 수 축소', good(report={"passed":True,"total":BASE,"correct":BASE})),
+ ('report 없음', good(report=None)), ('승인 문항 0개', good(cases=[], report={"passed":True,"total":BASE,"correct":BASE})),
  ('승인 문항에 다른 단어 질문', good(cases=[[case[0],case[1],"악성 민원 몇 건?",case[3],case[4],None]])),
  ('정답 SQL이 수정문', good(cases=[[*case[:4],"DELETE FROM complaints",None]])),
  ('정답 SQL 두 문장', good(cases=[[*case[:4],"SELECT 1; DELETE FROM complaints",None]])),
@@ -58,7 +60,7 @@ chk('사전 파일 내용', json.load(open('learned_lexicon.json', encoding='utf
 code, j = post(good()); chk('이전 버전으로 재반영 차단', code == 409)
 # 동시 반영 경쟁: 같은 base로 8개 스레드
 s = st(); OP2 = {"op":"keep","table":"complaints","word":"악성"}; kc = ["답변불가유지:악성","complaints","악성 민원 몇 건?","reject",None,None]
-body2 = {"baseVersion": s['version'], "op": OP2, "lexicon": lex, "cases": [case, kc], "report": {"passed":True,"total":295,"correct":295}}
+body2 = {"baseVersion": s['version'], "op": OP2, "lexicon": lex, "cases": [case, kc], "report": {"passed":True,"total":BASE + 2,"correct":BASE + 2}}
 out = []
 def go():
     with A.app.test_client() as cc: out.append(cc.post('/api/lexicon/commit', json=body2, environ_base={'REMOTE_ADDR':'127.0.0.1'}).status_code)
@@ -67,7 +69,7 @@ chk('동시 8건 중 정확히 1건만 반영', sorted(out).count(200) == 1 and 
 cs = json.load(open('lexicon_cases.json', encoding='utf-8')); chk('승인문항 중복 없음', len(cs) == 2, str(len(cs)))
 # 삭제: 관련 문항 정리
 s = st(); OP3 = {"op":"remove","table":"complaints","word":"미처리"}
-code, j = post({"baseVersion": s['version'], "op": OP3, "lexicon": {"valueSynonyms":{"complaints":{}}}, "cases": [kc], "report": {"passed":True,"total":294,"correct":294}})
+code, j = post({"baseVersion": s['version'], "op": OP3, "lexicon": {"valueSynonyms":{"complaints":{}}}, "cases": [kc], "report": {"passed":True,"total":BASE + 1,"correct":BASE + 1}})
 chk('삭제 반영', code == 200, str(j)[:100])
 s = st(); chk('삭제 후 큐에 다시 등장', any(d['word']=='미처리' for d in s['decided']) is False)
 chk('이력 3건 + 백업', len(s['history']) == 3 and len([f for f in os.listdir('lexicon_history') if f.startswith('backup_')]) == 2)

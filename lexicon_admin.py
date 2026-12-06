@@ -26,7 +26,7 @@ import pathlib
 
 from flask import Blueprint, request, jsonify, abort, Response
 
-TEST_SETS = ["original", "public_test", "holdout", "blind2", "real3", "real4", "real5", "dict_check", "guard_check"]
+TEST_SETS = ["original", "public_test", "holdout", "blind2", "real3", "real4", "real5", "dict_check", "guard_check", "overview_check"]
 TEST_REF_DATE = "2026-12-03"   # 시험 문항의 기준일(tests/lib_db.js 와 같아야 함)
 WORD_OK = re.compile(r"^[가-힣A-Za-z0-9]{2,20}$")
 TAG_ADD, TAG_KEEP = "사전승인:", "답변불가유지:"
