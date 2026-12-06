@@ -51,7 +51,7 @@
   const PII_COL = /(성명|이름|주소|주민|생년월일|전화|연락처|휴대|차량번호|계좌|이메일|e-?mail|name$|address|phone|ssn)/i;
   const LIST_VERB = /(보여|목록|명단|리스트|조회|알려|뽑아|출력)/;
   const BOOL_POS = ['Y', 'y', '1', '예', 'O', 'TRUE', 'true', '이수', '완료', '적합'];
-  const STOP = new Set('별 마다 기준 단위 전체 모든 각 각각 가장 제일 상위 하위 평균 합계 총합 건수 개수 비교 추이 분포 관계 대비 증감 증가율 증감률 증가 감소 올해 작년 지난해 금년 전년 이후 이전 부터 까지 상반기 하반기 분기 분기별 월별 연도별 일별 얼마 얼마나 어느 어떤 어디 어디야 몇 개 건 수 중 만 의 와 과 및 이 가 은 는 을 를 에 에서 으로 로 된 한 인 아닌 제외 제외한 빼고 해줘 알려줘 보여줘 뭐야 이야 야 인가 는지 높은 낮은 많은 적은 긴 짧은 큰 작은 많이 적게 잘 높게 낮게 접수된 들어왔어 팔았어 년 월 전월 넘긴 거 있어 구간 흐름 트렌드 순위 최대 최소 최고 최저 최다 전부 모두 현황 목록 얼마야 어때 정리 하고 해서 그리고 또는 나 이상 이하 미만 초과 인지 인가요 해 줘 주세요 알고 싶어 싶다 지 것 데이터 표 테이블 기간 동안 간 사이 내 중에 들 이번 다음 지난 달 기록 내역 실적 현황 총 전체의 처리 관련 대한 대해 개나 개씩 건씩 명씩 권씩 개가 건이나 명이나 순서대 순서대로 차례대로 아직 여전히 혹시'.split(' '));
+  const STOP = new Set('별 마다 기준 단위 전체 모든 각 각각 가장 제일 상위 하위 평균 합계 총합 건수 개수 비교 추이 분포 관계 대비 증감 증가율 증감률 증가 감소 올해 작년 지난해 금년 전년 이후 이전 부터 까지 상반기 하반기 분기 분기별 월별 연도별 일별 얼마 얼마나 어느 어떤 어디 어디야 몇 개 건 수 중 만 의 와 과 및 이 가 은 는 을 를 에 에서 으로 로 된 한 인 아닌 제외 제외한 빼고 해줘 알려줘 보여줘 뭐야 이야 야 인가 는지 높은 낮은 많은 적은 긴 짧은 큰 작은 많이 적게 잘 높게 낮게 접수된 들어왔어 팔았어 년 월 전월 넘긴 거 있어 구간 흐름 트렌드 순위 최대 최소 최고 최저 최다 전부 모두 현황 목록 얼마야 어때 정리 하고 해서 그리고 또는 나 이상 이하 미만 초과 인지 인가요 해 줘 주세요 알고 싶어 싶다 지 것 데이터 표 테이블 기간 동안 간 사이 내 중에 들 이번 다음 지난 달 기록 내역 실적 현황 총 전체의 처리 관련 대한 대해 개나 개씩 건씩 명씩 권씩 개가 건이나 명이나 순서대 순서대로 차례대로 아직 여전히 혹시 히스토그램 빈도 빈도수 도수 교차표 교차집계 크로스탭'.split(' '));
 
   /* ───────── 2. 유틸 ───────── */
   const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
@@ -194,6 +194,14 @@
           res.splice(i, 2, { start, end, label: `${a.label.replace(/ 이후$/, '')} ~ ${b.label.replace(/까지$/, '')}`, yearAssumed: a.yearAssumed, at: a.at, len: b.at + b.len - a.at + (/^\s*까지/.test(tail) ? tail.match(/^\s*까지/)[0].length : 0) });
         }
       }
+      // "2025년 1월 대비 2월": 연도 없는 달은 앞에 말한 연도를 따른다(기준일 연도로 가정하지 않음)
+      for (let i = 1; i < res.length; i++) {
+        const p = res[i]; if (!p.yearAssumed || !p.start || !p.end || p.label.includes('~')) continue;
+        const prevY = res.slice(0, i).reverse().find((x) => !x.yearAssumed && x.start && /^\d{4}년/.test(x.label));
+        if (!prevY) continue;
+        const y = +prevY.start.slice(0, 4), mo = +p.start.slice(5, 7), [ny, nm] = nextMonth(y, mo);
+        Object.assign(p, { start: ymd(y, mo, 1), end: ymd(ny, nm, 1), label: `${y}년 ${mo}월` }); delete p.yearAssumed;
+      }
       for (const p of res) if (p.label === 'PREV') {
         const o = res.find((x) => x !== p && x.start && x.end); let [y, mo] = o ? o.start.split('-').map(Number) : [Y, M];
         [y, mo] = prevMonth(y, mo); const [ny, nm] = nextMonth(y, mo);
@@ -324,7 +332,7 @@
       }
       // 빈 값: "결정일 없는"
       for (const t of tags) if (t.kind === 'col') {
-        const mm = text.slice(t.end, t.end + 12).match(/^\s*(이|가)?\s*(없는|비어\s*있는|빈|미입력|누락된|없음|안\s*들어간)/);
+        const mm = text.slice(t.end, t.end + 12).match(/^\s*(이|가)?\s*(없는|비어\s*있는|빈(?![가-힣])|미입력|누락된|없음|안\s*들어간)/);
         if (mm) add(t.start, t.end + mm[0].length, 'isnull', { col: t.payload });
       }
       // "A 대비 B 비율": 두 금액의 비율
@@ -402,8 +410,9 @@
         const a = m.index + m[0].indexOf(w);
         const c = colAt(a, a + w.length) || colAt(a, a + stripJosa(w).length);
         if (c) { cols.push(c.payload); continue; }
-        for (let i = 0; i < 4 && w; i++) w = stripJosa(w.replace(ENDING, '').trim());
-        if (!w || FILL.test(w) || T.table.includes(w) || T.table.replace(/^data_\d+_?/, '').split(/[_\s]/).includes(w)) continue;
+        let fill = FILL.test(w);
+        for (let i = 0; i < 4 && w && !fill; i++) { w = stripJosa(w.replace(ENDING, '').trim()); fill = FILL.test(w); }
+        if (!w || fill || T.table.includes(w) || T.table.replace(/^data_\d+_?/, '').split(/[_\s]/).includes(w)) continue;
         return null;
       }
       if (kinds.has('W')) { if (cols.length && !kinds.has('S')) return null; kinds.delete('W'); kinds.add('S'); }
@@ -474,6 +483,142 @@
       return { ok: true, ir };
     }
 
+    /* 4-3c. 통계 분석(상관·이상치·표준편차/중앙값·그룹 차이 검정·카이제곱·회귀)
+       엔진은 '어떤 분석 함수에 어떤 항목을 넣을지'만 정한다. 계산은 서버의 미리 만든 함수(scipy)가 한다(생성 코드 없음).
+       질문의 모든 말이 분석 말·항목·값·채움말일 때만 처리하고, 하나라도 모르는 말·기간·숫자 조건이 섞이면 null → 일반 해석(대개 답변불가). */
+    _analysis(text, T, tags) {
+      const MARK = [
+        ['REG', /(다중\s*|선형\s*)?회귀(\s*(분석|모형|모델|식|계수))*/g],
+        ['INF', /(미치는|주는|끼치는)\s*영향(력)?(을|이)?/g],   // '회귀' 말이 없어도 'A가 B에 미치는 영향' + 숫자 항목이면 회귀분석으로(🟡 가정 표시)
+        ['CHI', /카이\s*제곱(\s*검정)?|chi-?square|독립성(\s*검정)?|교차\s*분석/gi],
+        ['TT', /(독립\s*표본\s*)?t\s*-?\s*검정|티\s*검정|t-?test|일원\s*분산\s*분석|분산\s*분석|anova/gi],
+        ['CORR', /상관(\s*(계수|관계|분석|행렬|성|도))*/g],
+        ['OUT', /이상\s*(치|값)|특이\s*값|극단\s*값|outliers?/gi],
+        ['DESC', /표준\s*편차|중앙\s*값|중위\s*수|사분위\s*(수|범위)?|분산(?!\s*분석)|변동\s*계수|왜도|첨도/g],
+        ['TEST', /검정(해\s*줘|해\s*주세요|해\s*봐|해)?|통계적(으로)?\s*유의(미)?(한지|한가|하게|한|함|성)?|유의(미)?(한지|한가|하게|한|함|성|확률)|p\s*-?\s*값|p-?value/gi],
+      ];
+      const spans = []; let s = text;
+      for (const [k, rx] of MARK) s = s.replace(rx, (m, ...a) => { const i = a[a.length - 2]; spans.push({ k, m, start: i, end: i + m.length }); return ' '.repeat(m.length); });
+      if (!spans.length) return null;
+      const kinds = new Set(spans.map((p) => p.k));
+      if (kinds.has('INF')) { kinds.delete('INF'); if (!kinds.has('REG')) { if (kinds.size) return null; kinds.add('REG'); kinds.add('INF?'); } }
+      if (!kinds.size) return null;
+      if (kinds.size === 1 && kinds.has('TEST') && !/(차이|다른지|다른가|달라|관련|연관|관계|독립)/.test(text)) return null;
+      // 분석 말이 실제 항목·값과 겹치면(예: 값 '이상치') 분석 요청이 아니다. 사전(🟡) 해석·기간·숫자 조건이 섞여도 처리하지 않는다
+      if (tags.some((t) => t.kind !== 'entity' && spans.some((p) => t.start < p.end && p.start < t.end))) return null;
+      if (tags.some((t) => t.src === 'lexicon' || t.src === 'linked' || !['col', 'value', 'entity'].includes(t.kind))) return null;
+      if (this._periods(text).length) return null;
+      const FILL = /^(분석|분석해|해|해줘|줘|해봐|봐|알려|보여|구해|계산|계산해|찾아|찾|확인|확인해|뽑아|정리|있는지|있나|있나요|있어|있을까|있는|있다|있을지|인지|여부|서로|관련|관련이|관련성|연관|연관성|관계|관계가|영향|영향력|미치는|주는|끼치는|미칠|대한|대해|따라|따라서|따른|간|간의|사이|사이에|사이의|차이|차이가|차이를|다른지|다른가|달라|평균|평균에|평균의|평균이|의|와|과|및|그리고|또는|각|각각|별|마다|그룹|집단|변수|변수들|항목|항목들|들|전체|모든|모두|데이터|자료|표|결과|값|숫자|수치|종속|종속변수|독립|독립변수|설명|설명하는|설명하|설명할|설명해|설명변수|결과변수|으로|로|을|를|이|가|은|는|에|에서|도|좀|요|주세요|부탁해|간단히|한번|어떤|무엇|뭐|얼마나|정도|강도|크기|있게|높은|낮은|큰|작은|여러|두|세|어때|어떤지|어떻게|보면|본|보기|통계|통계적|통계적으로|유의|유의미|유의한|유의한지|정말|실제|실제로|진짜|나는지|나는|난|나|되는지|되나|되는|될까|되|이상|이상의|건|건들|행|목록|명단|리스트)$/;
+      const ENDING = /(해\s*줘|해\s*주세요|해\s*줄래|해\s*봐|해요|해줘요|하기|해|줘|줄래|주세요|줘요|부탁해|좀|요|나요|까요|ㄴ지|는지|인지|은지)$/;
+      const colAt = (a, b) => tags.find((t) => (t.kind === 'col' || t.kind === 'value') && t.start === a && t.end === b);
+      const picked = [], values = [];
+      // '남녀'·'성별 간' 같은 범용 말: 값이 남/여(남자/여자, M/F)인 범주 항목으로 본다
+      const sexCol = T.columns.find((c) => c.role === 'dimension' && c.values && c.values.length === 2 && [['남', '여'], ['남자', '여자'], ['남성', '여성'], ['M', 'F']].some((p) => p.every((v) => c.values.includes(v))));
+      let m; const rx = /\S+/g;
+      while ((m = rx.exec(s))) {
+        let w = m[0].replace(/^[?.!,~·()]+|[?.!,~·()]+$/g, '');
+        if (!w) continue;
+        const parts = w.split(/[,·/]/).filter(Boolean);
+        let off = m.index + m[0].indexOf(w);
+        for (let part of parts) {
+          const a = off + w.slice(off - (m.index + m[0].indexOf(w))).indexOf(part); off = a + part.length;
+          let tg = null;
+          for (let k = part.length; k >= 1 && !tg; k--) tg = colAt(a, a + k);
+          if (tg) {
+            const rest = part.slice(tg.end - tg.start);
+            if (rest && !FILL.test(rest) && !FILL.test(stripJosa(rest)) && stripJosa(rest) !== '' && !/^(별|마다|별로|에\s*따라|와|과|이|가|을|를|은|는|의|에|로|으로|에서|에게|에\s*대한)$/.test(rest)) return null;
+            if (tg.kind === 'col') picked.push({ c: tg.payload, start: tg.start, end: tg.end, by: /^(별|마다)/.test(rest) });
+            else values.push(tg);
+            continue;
+          }
+          if (sexCol && /^(남녀|남녀별|남녀간|남녀\s*간)$/.test(stripJosa(part))) { picked.push({ c: sexCol, start: a, end: a + part.length, by: true }); continue; }
+          let x = part, fill = FILL.test(x);
+          for (let i = 0; i < 4 && x && !fill; i++) { x = stripJosa(x.replace(ENDING, '').trim()); fill = !x || FILL.test(x); }
+          if (fill || T.table.includes(x) || T.table.replace(/^data_\d+_?/, '').split(/[_\s]/).includes(x)) continue;
+          return null;
+        }
+      }
+      const ir = { table: T.table, measures: [], groupBy: [], filters: [], order: null, limit: null, compare: null, notes: [], assumptions: [], linked: [], warnings: [], intent: 'analysis' };
+      const refuse = (reason) => ({ ok: false, kind: 'unknown', table: T.table, unknown: [], reason });
+      const uniq = (arr) => arr.filter((x, i) => arr.findIndex((y) => y.c === x.c) === i);
+      const cols = uniq(picked);
+      const pii = cols.filter((x) => x.c.pii);
+      if (pii.length) return { ok: false, kind: 'policy', table: T.table, reason: `개인정보 항목(${pii.map((x) => x.c.name).join(', ')})은 분석하지 않습니다.` };
+      const bad = cols.filter((x) => x.c.role === 'id' || x.c.role === 'date');
+      if (bad.length) return refuse(`${bad.map((x) => x.c.name).join(', ')}은(는) 번호·날짜 항목이라 통계 분석 변수로 쓰지 않습니다.`);
+      // 값 조건: 같은 항목의 값끼리 묶어 IN 조건
+      const byCol = new Map();
+      for (const v of values) {
+        const vs = v.payload.values || [v.payload.value];
+        if (!byCol.has(v.payload.col.name)) byCol.set(v.payload.col.name, { col: v.payload.col.name, op: 'IN', values: [], c: v.payload.col });
+        for (const x of vs) if (!byCol.get(v.payload.col.name).values.includes(x)) byCol.get(v.payload.col.name).values.push(x);
+        if (v.payload.assume) ir.assumptions.push(v.payload.assume);
+      }
+      // 숫자로 된 연도 항목(건축년도 등)은 회귀·상관·이상치·기술통계에서는 숫자로, 'OO별'·그룹 검정에서는 범주로 쓴다
+      const asNum = kinds.has('REG') || kinds.has('CORR') || kinds.has('OUT') || (kinds.has('DESC') && !kinds.has('TT') && !kinds.has('CHI'));
+      const M = cols.filter((x) => (x.c.role === 'measure' && !x.c.isBool) || (asNum && x.c.isYear && x.c.type === 'number' && !x.by)), D = cols.filter((x) => !M.includes(x));
+      const nums = T.columns.filter((c) => c.role === 'measure' && !c.isBool && !c.pii);
+      const groupsOK = (c) => c.distinct == null || (c.distinct >= 2 && c.distinct <= 30);
+      const NAME = (x) => x.c.name;
+      let spec = null;
+      const dimFromValues = () => [...byCol.values()].find((f) => f.values.length >= 2);
+      if (kinds.has('REG')) {
+        if (D.length) return refuse(`범주 항목(${D.map(NAME).join(', ')})은 아직 회귀분석 변수로 쓸 수 없습니다. 숫자 항목만 넣어 주세요(범주별 차이는 '○○별 ○○ 차이 검정').`);
+        if (M.length < 2) return refuse('회귀분석에는 결과(종속) 항목 1개와 설명 항목 1개 이상이 필요합니다. 예: "대기시간이 진료비에 미치는 영향 회귀분석"');
+        const aft = (x) => text.slice(x.end, x.end + 12), bef = (x) => text.slice(Math.max(0, x.start - 10), x.start);
+        let y = M.find((x) => /^\s*(에|에게)\s*(미치는|주는|끼치는|미칠)/.test(aft(x)))
+          || M.find((x) => /^\s*(을|를)\s/.test(aft(x)) && /(로|으로)\s*(회귀|설명)/.test(text.slice(x.end)))
+          || M.find((x) => /(종속\s*변수|결과\s*변수)\s*(는|은|:)?\s*$/.test(bef(x)));
+        if (!y) {
+          y = M.find((x) => /^\s*(에\s*대한|에\s*대해)/.test(aft(x)));
+          if (y) ir.assumptions.push(`'${y.c.name}에 대한 회귀분석'을 ${y.c.name}을(를) 결과(종속)변수로 보고 해석`);
+        }
+        if (!y) return refuse(`어느 항목을 결과(종속변수)로 볼지 질문에 없습니다. 예: "${M[1].c.name}이(가) ${M[0].c.name}에 미치는 영향 회귀분석"`);
+        spec = { fn: 'regression', y: y.c.name, x: M.filter((x) => x !== y).map(NAME) };
+        if (kinds.has('INF?')) ir.assumptions.push(`'영향'을 선형 회귀분석(${spec.x.join(', ')} → ${spec.y})으로 해석 — 회귀계수는 관련성일 뿐 인과를 증명하지 않음`);
+      } else if (kinds.has('CHI') || (kinds.has('TEST') && !M.length && D.length === 2)) {
+        if (M.length) return refuse(`카이제곱(독립성) 검정은 범주 항목 2개로 합니다. 숫자 항목(${M.map(NAME).join(', ')})은 '○○별 ○○ 차이 검정'으로 물어보세요.`);
+        if (D.length !== 2) return refuse('카이제곱(독립성) 검정에는 범주 항목 2개가 필요합니다. 예: "부서와 이직의향 카이제곱 검정"');
+        const many = D.filter((x) => !groupsOK(x.c));
+        if (many.length) return refuse(`${many.map(NAME).join(', ')}은(는) 값 종류가 너무 많거나 하나뿐이라 교차 검정에 맞지 않습니다(2~30종).`);
+        spec = { fn: 'chi2', cols: D.map(NAME) };
+      } else if (kinds.has('TT') || (kinds.has('TEST') && M.length === 1)) {
+        if (M.length !== 1) return refuse(M.length ? '그룹 차이 검정은 숫자 항목 1개씩 합니다. 항목을 하나만 넣어 주세요.' : '그룹 차이 검정에는 비교할 숫자 항목이 필요합니다. 예: "부서별 연봉 차이 검정"');
+        let by = D.length === 1 ? D[0].c : null;
+        if (!by && !D.length) { const f = dimFromValues(); if (f) by = f.c; }
+        if (D.length > 1) return refuse(`그룹 항목이 둘 이상(${D.map(NAME).join(', ')})입니다. 하나만 넣어 주세요.`);
+        if (!by) return refuse('무엇으로 그룹을 나눌지 질문에 없습니다. 예: "성별에 따라 만족도 차이 검정"');
+        if (!groupsOK(by)) return refuse(`${by.name}은(는) 값 종류가 ${by.distinct}개라 그룹 비교에 맞지 않습니다(2~30종).`);
+        spec = { fn: 'groupdiff', y: M[0].c.name, by: by.name };
+      } else if (kinds.has('CORR') || (kinds.has('TEST') && M.length >= 2)) {
+        if (D.length) return refuse(`상관분석은 숫자 항목끼리 합니다. 범주 항목(${D.map(NAME).join(', ')})과의 관계는 '○○별 ○○ 차이 검정'이나 '카이제곱 검정'으로 물어보세요.`);
+        if (M.length >= 2) spec = { fn: 'corr', cols: M.map(NAME) };
+        else if (M.length === 1) { const others = nums.filter((c) => c !== M[0].c).slice(0, 29); if (!others.length) return refuse('함께 볼 다른 숫자 항목이 없습니다.'); spec = { fn: 'corr', cols: [M[0].c.name, ...others.map((c) => c.name)], target: M[0].c.name }; }
+        else { if (nums.length < 2) return refuse('숫자 항목이 2개 이상이어야 상관분석을 할 수 있습니다.'); spec = { fn: 'corr', cols: nums.slice(0, 30).map((c) => c.name) }; if (nums.length > 30) ir.notes.push(`숫자 항목이 ${nums.length}개라 앞의 30개만 봄`); }
+      } else if (kinds.has('OUT')) {
+        if (D.length) return refuse(`이상치는 숫자 항목에서 찾습니다. ${D.map(NAME).join(', ')}은(는) 숫자 항목이 아닙니다.`);
+        if (M.length === 1) spec = { fn: 'outliers', col: M[0].c.name };
+        else if (M.length > 1) spec = { fn: 'outliers', cols: M.map(NAME) };
+        else { if (!nums.length) return refuse('숫자 항목이 없어 이상치를 찾을 수 없습니다.'); spec = { fn: 'outliers', cols: nums.slice(0, 100).map((c) => c.name) }; }
+      } else if (kinds.has('DESC')) {
+        const by = D.filter((x) => x.by || /^\s*(에\s*따라|에\s*따른|마다)/.test(text.slice(x.end, x.end + 6)));
+        if (D.length > 1 || D.length !== by.length) return refuse(D.length > 1 ? '묶을 범주 항목은 하나만 넣어 주세요.' : `${D.map(NAME).join(', ')}은(는) 숫자 항목이 아닙니다. 범주별로 보려면 '${D[0].c.name}별 ○○ 중앙값'처럼 물어보세요.`);
+        if (by.length && !groupsOK(by[0].c)) return refuse(`${by[0].c.name}은(는) 값 종류가 너무 많아(${by[0].c.distinct}종) 묶음 통계에 맞지 않습니다(2~30종).`);
+        const cs = M.length ? M.map(NAME) : nums.slice(0, 100).map((c) => c.name);
+        if (!cs.length) return refuse('숫자 항목이 없어 표준편차·중앙값을 계산할 수 없습니다.');
+        spec = { fn: 'describe', cols: cs };
+        if (by.length) spec.by = by[0].c.name;
+      } else return null;
+      // 값 조건은 그대로 WHERE로. 그룹 항목의 값이면 그 그룹들만 비교
+      for (const f of byCol.values()) ir.filters.push({ col: f.col, op: 'IN', values: f.values });
+      if (spec.fn === 'groupdiff') { const f = byCol.get(spec.by); if (f && f.values.length < 2) return refuse(`${spec.by} 값을 하나(${f.values[0]})만 골라 비교할 그룹이 없습니다.`); }
+      const need = [...new Set([spec.y, spec.by, spec.col, ...(spec.cols || []), ...(spec.x || [])].filter(Boolean))];
+      ir.analysis = spec;
+      ir.selectCols = spec.fn === 'outliers' && spec.col ? T.columns.filter((c) => !c.pii).map((c) => c.name) : need;
+      ir.grade = ir.assumptions.length ? 'estimated' : 'confirmed';
+      return { ok: true, ir };
+    }
+
     _compileOverview(ir) {
       const t = q(ir.table);
       if (ir.intent === 'schema') {
@@ -494,7 +639,9 @@
       const tname = opts.table || Object.keys(this.tables).find((t) => text.includes(t)) || Object.keys(this.tables).slice(-1)[0];
       const T = this.tables[tname];
       if (!T) return { ok: false, kind: 'error', reason: '분석할 표가 없습니다.' };
-      for (const [rx, why] of POLICY) if (rx.test(text)) return { ok: false, kind: 'policy', reason: why, table: tname };
+      // '○○이 ○○에 미치는 영향 회귀분석'은 회귀계수를 구하는 요청이므로 '영향' 정책에서 뺀다(결과에 '인과 아님' 주의를 붙임). 원인·왜·때문은 그대로 거절
+      const regAsk = /(회귀|(미치는|주는|끼치는)\s*영향)/.test(text) && !/(원인|때문|왜\s|왜$|인과)/.test(text);
+      for (const [rx, why] of POLICY) if (rx.test(text) && !(regAsk && why.startsWith('원인'))) return { ok: false, kind: 'policy', reason: why, table: tname };
 
       const extra = opts.extra || {};
       let tags = this._tag(text, T, extra);
@@ -506,6 +653,8 @@
       // 표 전체 요청(기초 통계·항목 목록): 요청 말과 채움말로만 된 질문일 때만
       const ov = this._overview(text, T, tags);
       if (ov) return ov;
+      const an = this._analysis(text, T, tags);
+      if (an) return an;
 
       // 개인정보 컬럼 나열 요청 차단
       const piiTags = tags.filter((t) => t.kind === 'col' && t.payload.pii);
@@ -574,7 +723,8 @@
         const s = [...periods].sort((a, b) => a.at - b.at);
         ir.compare = { base: s[0], target: s[1], kind: /(율|률|%|퍼센트)/.test(text) ? 'rate' : 'diff', col: dateCol };
         ir.intent = 'compare';
-        if (!dateCol) return { ok: false, kind: 'unknown', table: tname, unknown: ['기간'], reason: '기간을 비교할 날짜 컬럼이 없습니다.' };
+        if (!dateCol && yearCol && s[0].fullYear && s[1].fullYear) { ir.compare.yearCol = yearCol.name; ir.compare.col = yearCol.name; }
+        else if (!dateCol) return { ok: false, kind: 'unknown', table: tname, unknown: ['기간'], reason: '기간을 비교할 날짜 컬럼이 없습니다.' };
       } else if (periods.length) {
         const p = periods[0];
         if (p.fullYear && yearCol) ir.filters.push({ col: yearCol.name, op: 'IN', values: [p.fullYear], label: `${yearCol.name}=${p.fullYear}` });
@@ -591,6 +741,9 @@
         if (t.payload.role === 'date') continue;
         if (!ir.groupBy.includes(t.payload.name)) ir.groupBy.push(t.payload.name);
       }
+      // "직급별 성별 인원": 'OO별' 바로 뒤에 붙은 범주 항목도 묶음으로 본다(이름이 '별'로 끝나는 항목 포함)
+      for (const t of colTags) if (t.payload.role === 'dimension' && !ir.groupBy.includes(t.payload.name) && !filteredCols.has(t.payload.name) && text.slice(t.start, t.end) === t.payload.name && /^\s*(인원|건수|명수|수|개수)?\s*$/.test(after(t, 5).split(/[?.!]/)[0]) && /(별|마다)\s*$/.test(text.slice(0, t.start)) && colTags.some((u) => u.end <= t.start && ir.groupBy.includes(u.payload.name)))
+        ir.groupBy.push(t.payload.name);
       const grainExpr = (g, d) => (g === 'y' ? `substr(${q(d)}, 1, 4)` : g === 'm' ? `substr(${q(d)}, 1, 7)` : g === 'd' ? `substr(${q(d)}, 1, 10)` : `substr(${q(d)}, 1, 4) || '-Q' || ((CAST(substr(${q(d)}, 6, 2) AS INTEGER) + 2) / 3)`);
       if (grain && !(grain === 'y' && yearCol && ir.groupBy.includes(yearCol.name))) {
         if (grain === 'y' && yearCol) ir.groupBy.unshift(yearCol.name);
@@ -598,6 +751,13 @@
         else return { ok: false, kind: 'unknown', table: tname, unknown: ['날짜'], reason: '기간별로 묶을 날짜 컬럼이 없습니다.' };
       } else if (/(추이|흐름|트렌드|시계열)/.test(text) && dateCol && !ir.groupBy.length) {
         ir.groupBy.unshift({ expr: grainExpr('m', dateCol), alias: '월', grain: 'm' }); ir.intent = 'trend';
+      }
+
+      // (5b) 교차표: "A와 B 교차표" → 두 범주로 묶은 건수
+      const crossW = text.match(/(교차\s*(표|집계)|크로스\s*탭)/);
+      if (crossW) {
+        for (const t of colTags) if (t.payload.role === 'dimension' && !filteredCols.has(t.payload.name) && !ir.groupBy.includes(t.payload.name)) ir.groupBy.push(t.payload.name);
+        if (ir.groupBy.filter((g) => typeof g === 'string').length < 2) return { ok: false, kind: 'unknown', table: tname, unknown: [crossW[0]], reason: `'${crossW[0]}'는 두 범주 항목이 필요합니다(예: "부서와 직급 교차표").` };
       }
 
       // (6) 측정값
@@ -640,7 +800,7 @@
 
       // (7) 분포·관계
       if (/(관계|상관|산점도|연관)/.test(text) && measureTags.length >= 2) { ir.intent = 'relation'; ir.relation = [measureTags[0].payload.name, measureTags[1].payload.name]; }
-      else if (/(분포|히스토그램|구간별|퍼져)/.test(text)) {
+      else if (/(분포|히스토그램|구간별|퍼져|빈도|도수)/.test(text)) {
         const c = (measureTags[0] || colTags.filter((t) => !ir.groupBy.includes(t.payload.name)).pop() || colTags[0])?.payload;
         if (c && ir.groupBy.length && c.role === 'dimension') { if (!ir.groupBy.includes(c.name)) ir.groupBy.push(c.name); ir.measures = [{ count: true }]; }
         else if (c) { ir.intent = 'distribution'; ir.distCol = c; }
@@ -730,7 +890,7 @@
       if (unknown.length && !opts.lenient)
         return { ok: false, kind: 'unknown', table: tname, unknown: unknown.map((u) => u.word), partial: ir, reason: `해석하지 못한 단어: ${unknown.map((u) => u.word).join(', ')}` };
       if (unknown.length) ir.assumptions.push('무시한 단어: ' + unknown.map((u) => u.word).join(', '));
-      if (!tags.length && !periods.length && !entityWords.length && !ctx.length) return { ok: false, kind: 'unknown', table: tname, unknown: [], reason: '질문에서 이 표의 항목을 하나도 찾지 못했습니다.' };
+      if (!tags.length && !periods.length && !entityWords.length && !ctx.length && !ir.groupBy.length) return { ok: false, kind: 'unknown', table: tname, unknown: [], reason: '질문에서 이 표의 항목을 하나도 찾지 못했습니다.' };
       const checks = [
         [/까지/, () => ir.filters.some((f) => f.op === 'RANGE' && f.end) || ir.compare],
         [/(각각|씩)/, () => ir.groupBy.length > 0],
@@ -742,6 +902,12 @@
       ];
       for (const [rx, ok] of checks) { const mm = text.match(rx); if (mm && !ok()) ir.assumptions.push(`'${mm[0]}'의 뜻을 반영하지 못했을 수 있음`); }
       // 담당자가 승인한 사전(learned_lexicon.json)으로 해석한 말은 규칙이 아니라 사전 해석이므로 🟡추정으로 표시한다
+      // 안전망: 이름을 그대로 말한 범주 항목이 조건·묶음·목록 어디에도 안 쓰였으면 확정하지 않는다(🟡)
+      {
+        const used = new Set([...ir.groupBy.filter((g) => typeof g === 'string'), ...ir.filters.map((f) => f.col), ...(ir.listCols || []), ...(ir.distCol ? [ir.distCol.name] : []), ...(ir.relation || [])]);
+        const idle = colTags.filter((t) => t.payload.role === 'dimension' && text.slice(t.start, t.end) === t.payload.name && !used.has(t.payload.name) && !ir.measures.some((m) => (m.expr || '').includes(q(t.payload.name))));
+        if (idle.length && ir.intent !== 'list') ir.assumptions.push(`'${[...new Set(idle.map((t) => t.payload.name))].join("', '")}'을(를) 묶음·조건에 쓰지 않고 해석함 — 그 항목별로 보려면 '○○별'이라고 물어보세요`);
+      }
       for (const t of lexTags) {
         const w = text.slice(t.start, t.end);
         const what = t.kind === 'col' ? `항목 '${t.payload.name}'` : t.kind === 'value' ? `조건 ${t.payload.col.name}='${t.payload.value}'` : t.kind === 'entity' ? '표의 행(1건)' : '사전 지표';
@@ -773,15 +939,19 @@
     /* 4-5. IR → SQL */
     compile(ir) {
       const FROM = ' FROM ' + q(ir.table), where = [];
+      // 'YYYY-MM'(연월)만 든 날짜 열은 경계도 'YYYY-MM'으로 비교한다('2025-01' < '2025-01-01'이라 1월이 빠지는 것을 막음)
+      const TT = this.tables[ir.table], ym = (col) => { const c = TT && TT.columns.find((x) => x.name === col); return !!(c && c.sample != null && /^\d{4}-\d{2}$/.test(String(c.sample).trim())); };
+      const bd = (col, v) => (ym(col) ? String(v).slice(0, 7) : v);
       for (const f of ir.filters) {
         if (f.expr) where.push('(' + f.expr + ')');
-        else if (f.op === 'RANGE') { if (f.start) where.push(`${q(f.col)} >= ${lit(f.start)}`); if (f.end) where.push(`${q(f.col)} < ${lit(f.end)}`); }
+        else if (f.op === 'RANGE') { if (f.start) where.push(`${q(f.col)} >= ${lit(bd(f.col, f.start))}`); if (f.end) where.push(`${q(f.col)} < ${lit(bd(f.col, f.end))}`); }
         else if (f.op === 'CMP') where.push(`${q(f.col)} ${f.cmp} ${f.value}`);
         else if (f.values.length === 1) where.push(`${q(f.col)} ${f.op === 'IN' ? '=' : '<>'} ${lit(f.values[0])}`);
         else where.push(`${q(f.col)} ${f.op} (${f.values.map(lit).join(', ')})`);
       }
       const W = (x = []) => { const a = [...where, ...x]; return a.length ? ' WHERE ' + a.join(' AND ') : ''; };
       if (ir.intent === 'schema' || ir.intent === 'profile') return this._compileOverview(ir);
+      if (ir.intent === 'analysis') return `SELECT ${ir.selectCols.map(q).join(', ')}${FROM}${W()};`;
       if (ir.intent === 'list') return `SELECT DISTINCT ${ir.listCols.map(q).join(', ')}${FROM}${W()} ORDER BY 1 LIMIT ${this.maxRows};`;
       if (ir.intent === 'relation') { const [x, y] = ir.relation; return `SELECT ${q(x)}, ${q(y)}${FROM}${W([`${q(x)} IS NOT NULL`, `${q(y)} IS NOT NULL`])} LIMIT ${this.maxRows};`; }
       if (ir.intent === 'distribution') {
@@ -794,7 +964,8 @@
       const mexpr = (m) => (m.share ? `${base(m)} * 1.0 / SUM(${base(m)}) OVER ()` : base(m));
       const mname = (m) => (m.share ? '비중_' : '') + (m.count ? '건수' : m.raw ? m.label : `${{ SUM: '합계', AVG: '평균', MAX: '최대', MIN: '최소' }[m.agg]}_${m.col}`);
       if (ir.intent === 'compare') {
-        const dc = ir.compare.col, inP = (p) => `${q(dc)} >= ${lit(p.start)} AND ${q(dc)} < ${lit(p.end)}`, m = ir.measures[0];
+        const dc = ir.compare.col, m = ir.measures[0];
+        const inP = ir.compare.yearCol ? (p) => `${q(ir.compare.yearCol)} = ${p.fullYear}` : (p) => `${q(dc)} >= ${lit(bd(dc, p.start))} AND ${q(dc)} < ${lit(bd(dc, p.end))}`;
         const part = (p) => (m.count ? `SUM(CASE WHEN ${inP(p)} THEN 1 ELSE 0 END)` : m.raw ? null : `SUM(CASE WHEN ${inP(p)} THEN ${q(m.col)} END)`);
         const a = part(ir.compare.base), b = part(ir.compare.target);
         if (!a) throw new Error('지표 비교는 아직 지원하지 않습니다');
@@ -821,6 +992,11 @@
       if (fs.length) p.push('조건: ' + fs.join(', '));
       if (ir.compare) p.push(`비교: ${ir.compare.base.label} → ${ir.compare.target.label}`);
       if (ir.groupBy.length) p.push('묶음: ' + ir.groupBy.map((g) => (typeof g === 'string' ? g : g.alias)).join(', '));
+      if (ir.intent === 'analysis') {
+        const a = ir.analysis, NM = { describe: '기술통계(표준편차·중앙값·사분위)', outliers: '이상치(사분위범위 1.5배 기준)', corr: '상관분석(피어슨·스피어만)', groupdiff: '그룹 평균 차이 검정', chi2: '카이제곱 독립성 검정', regression: '선형 회귀분석(최소제곱)' };
+        const v = a.fn === 'regression' ? `결과 ${a.y} ← 설명 ${a.x.join(', ')}` : a.fn === 'groupdiff' ? `${a.y} × 그룹 ${a.by}` : a.fn === 'chi2' ? a.cols.join(' × ') : a.fn === 'outliers' ? (a.col || a.cols.join(', ')) : a.cols.join(a.fn === 'corr' ? ' × ' : ', ') + (a.by ? ` (${a.by}별)` : '');
+        p.push(`분석: ${NM[a.fn]} · ${v}`); return p.join(' · ');
+      }
       if (ir.intent === 'schema') { p.push(`항목 목록: ${ir.cols.length}개`); return p.join(' · '); }
       if (ir.intent === 'profile' && ir.profileKind === 'nulls') { p.push(`빈 값(결측) 점검: 항목 ${ir.cols.length}개`); return p.join(' · '); }
       if (ir.intent === 'profile') { p.push(`기초 통계(${ir.profileKind === 'category' ? '범주' : '숫자'} 항목 ${ir.cols.length}개): ${ir.stats && ir.profileKind !== 'category' ? ir.stats.map((k) => ({ count: '건수', nulls: '빈 값', avg: '평균', min: '최소', max: '최대', sum: '합계' })[k]).join('·') : '건수·빈 값·고유값 수·최빈값'}`); return p.join(' · '); }
@@ -839,8 +1015,9 @@
       const cover = (col, p) => {
         const c = T.columns.find((x) => x.name === col); if (!c || !c.minDate || !p.start || !p.end) return;
         const lastDay = new Date(new Date(p.end).getTime() - 864e5).toISOString().slice(0, 10);
-        if (c.minDate.slice(0, 10) > p.start || c.maxDate.slice(0, 10) < lastDay)
-          w.push(`${p.label} 기간 중 데이터는 ${c.minDate.slice(0, 10) > p.start ? c.minDate.slice(0, 10) : p.start} ~ ${c.maxDate.slice(0, 10) < lastDay ? c.maxDate.slice(0, 10) : lastDay}만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.`);
+        const n = /^\d{4}-\d{2}$/.test(String(c.minDate).trim()) ? 7 : 10, ps = p.start.slice(0, n), pe = lastDay.slice(0, n);   // 연월 열은 달 단위로 비교
+        if (c.minDate.slice(0, n) > ps || c.maxDate.slice(0, n) < pe)
+          w.push(`${p.label} 기간 중 데이터는 ${c.minDate.slice(0, n) > ps ? c.minDate.slice(0, n) : ps} ~ ${c.maxDate.slice(0, n) < pe ? c.maxDate.slice(0, n) : pe}만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.`);
       };
       if (ir.compare) { cover(ir.compare.col, ir.compare.base); cover(ir.compare.col, ir.compare.target); }
       for (const f of ir.filters) if (f.op === 'RANGE') cover(f.col, f);
@@ -864,11 +1041,23 @@
       const r = this.toSQL(question, { table });
       out.stages.push({ stage: '규칙', ok: r.ok, reason: r.reason });
       if (r.ok) {
+        if (r.ir.analysis) out.analysis = r.ir.analysis;
         Object.assign(out, { engine: '규칙', intent: r.ir.intent, sql: r.sql, explanation: r.explanation, warnings: [...r.warnings], grade: r.ir.grade, notes: [...r.ir.notes, ...r.ir.assumptions.map((a) => '가정: ' + a)] });
       } else if (r.kind === 'policy') {
         return Object.assign(out, { grade: 'refused', reason: r.reason, engine: '규칙', notes: [] });
       } else {
         return Object.assign(out, { grade: 'refused', reason: r.reason, unknown: r.unknown, engine: '규칙', notes: [] });
+      }
+      if (out.analysis && hooks.analyze) {
+        // 통계 분석: 서버의 미리 만든 함수가 계산한다. 조건(변수 유형·표본 수)이 안 맞으면 서버가 답변불가로 돌려준다
+        try {
+          const res = await hooks.analyze({ fn: out.analysis.fn, params: out.analysis, sql: out.sql });
+          if (res.refused) return Object.assign(out, { grade: 'refused', reason: res.refused });
+          out.result = { columns: res.columns, rows: res.rows };
+          out.summary = res.summary || [];
+          out.warnings.push(...(res.warnings || []));
+        } catch (e) { out.grade = 'error'; out.error = String(e.message || e); }
+        return out;
       }
       if (!hooks.execute) return out;
       try {
