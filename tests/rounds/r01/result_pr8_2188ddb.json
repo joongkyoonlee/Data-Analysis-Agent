@@ -1,0 +1,5416 @@
+{
+ "round": 1,
+ "label": "pr8_2188ddb",
+ "at": "2026-12-06T11:07:22.828Z",
+ "sets": {
+  "dev": {
+   "total": 280,
+   "tally": {
+    "correct": 206,
+    "refused": 68,
+    "wrong_confirmed": 3,
+    "wrong_assumed": 3
+   },
+   "byType": {
+    "P01": {
+     "name": "사람별 합계",
+     "n": 13,
+     "correct": 10,
+     "refused": 2,
+     "wrong_confirmed": 1
+    },
+    "P02": {
+     "name": "사람별 평균",
+     "n": 11,
+     "correct": 10,
+     "refused": 1
+    },
+    "P03": {
+     "name": "사람별 최대",
+     "n": 10,
+     "correct": 4,
+     "refused": 6
+    },
+    "P04": {
+     "name": "사람별 최소",
+     "n": 11,
+     "correct": 8,
+     "refused": 3
+    },
+    "P05": {
+     "name": "사람별 건수",
+     "n": 9,
+     "correct": 7,
+     "refused": 2
+    },
+    "P06": {
+     "name": "인원(주체) 수",
+     "n": 15,
+     "correct": 9,
+     "refused": 6
+    },
+    "P08": {
+     "name": "상위 주체",
+     "n": 13,
+     "correct": 9,
+     "refused": 4
+    },
+    "P10": {
+     "name": "그룹별 인원 수",
+     "n": 13,
+     "correct": 10,
+     "refused": 2,
+     "wrong_confirmed": 1
+    },
+    "P11": {
+     "name": "N건 이상 주체 수",
+     "n": 13,
+     "correct": 7,
+     "wrong_assumed": 2,
+     "refused": 4
+    },
+    "P12": {
+     "name": "사람별 합계의 요약(2단계)",
+     "n": 12,
+     "correct": 8,
+     "refused": 4
+    },
+    "P13": {
+     "name": "기간 한정 사람별 합계",
+     "n": 16,
+     "correct": 11,
+     "refused": 5
+    },
+    "G01": {
+     "name": "그룹 합계",
+     "n": 11,
+     "correct": 8,
+     "refused": 3
+    },
+    "G03": {
+     "name": "연도 한정 합계",
+     "n": 12,
+     "correct": 12
+    },
+    "G04": {
+     "name": "월별 추이",
+     "n": 12,
+     "correct": 7,
+     "refused": 5
+    },
+    "G05": {
+     "name": "연도 비교 증감",
+     "n": 10,
+     "correct": 6,
+     "refused": 4
+    },
+    "G07": {
+     "name": "최대 그룹",
+     "n": 11,
+     "correct": 11
+    },
+    "G08": {
+     "name": "교차 집계",
+     "n": 11,
+     "correct": 11
+    },
+    "G09": {
+     "name": "조건 건수",
+     "n": 12,
+     "correct": 8,
+     "refused": 3,
+     "wrong_assumed": 1
+    },
+    "G11": {
+     "name": "평균 초과 건수",
+     "n": 10,
+     "correct": 10
+    },
+    "G12": {
+     "name": "최댓값 행의 범주",
+     "n": 4,
+     "refused": 4
+    },
+    "P07": {
+     "name": "1인당 평균",
+     "n": 9,
+     "correct": 6,
+     "refused": 3
+    },
+    "P09": {
+     "name": "그룹별 1인당",
+     "n": 11,
+     "correct": 5,
+     "refused": 5,
+     "wrong_confirmed": 1
+    },
+    "G02": {
+     "name": "그룹 평균",
+     "n": 10,
+     "correct": 8,
+     "refused": 2
+    },
+    "G06": {
+     "name": "구성비",
+     "n": 10,
+     "correct": 10
+    },
+    "G10": {
+     "name": "고유 항목 수",
+     "n": 11,
+     "correct": 11
+    }
+   },
+   "rows": [
+    {
+     "cat": "P01 사람별 합계",
+     "table": "세출집행",
+     "q": "개인별 지출금액 합계 보여줘",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '개인별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "세출집행",
+     "q": "집행자마다 지출금액 합계",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자마다'를 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "세출집행",
+     "q": "집행자별 평균 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", AVG(\"지출금액\") AS \"평균_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "세출집행",
+     "q": "집행자마다 지출금액 평균은?",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", AVG(\"지출금액\") AS \"평균_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자마다'를 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "세출집행",
+     "q": "집행자별 최대 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", MAX(\"지출금액\") AS \"최대_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "세출집행",
+     "q": "집행자별 최소 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", MIN(\"지출금액\") AS \"최소_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "세출집행",
+     "q": "사람별 지출금액 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", MIN(\"지출금액\") AS \"최소_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '사람별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "세출집행",
+     "q": "집행자별 건수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", COUNT(*) AS \"건수\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "세출집행",
+     "q": "집행자마다 몇 건인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", COUNT(*) AS \"건수\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자마다'를 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "세출집행",
+     "q": "전체 인원은 몇 명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"직원번호\") AS \"인원(중복 제외)\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [
+      "가정: '인원'을(를) 서로 다른 직원번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "세출집행",
+     "q": "지출금액 합계 상위 5명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\" ORDER BY 3 DESC LIMIT 5;",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '5명'을 직원번호(이름 함께 표시)(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "세출집행",
+     "q": "지출금액 합계 기준 상위 집행자 10명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\" ORDER BY 3 DESC LIMIT 10;",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자'를 직원번호(이름 함께 표시)(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "세출집행",
+     "q": "부서별 집행자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(DISTINCT \"직원번호\") AS \"인원(중복 제외)\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '집행자 수'을(를) 서로 다른 직원번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "세출집행",
+     "q": "집행 3건 이상인 집행자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"직원번호\", COUNT(*) AS \"건수\" FROM \"세출집행\" GROUP BY \"직원번호\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '집행자'를 직원번호로 보고, 직원번호마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "세출집행",
+     "q": "집행이 3회 이상인 사람 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"직원번호\", COUNT(*) AS \"건수\" FROM \"세출집행\" GROUP BY \"직원번호\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '사람'를 직원번호로 보고, 직원번호마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "세출집행",
+     "q": "개인별 지출금액 합계의 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MIN(\"합계_지출금액\") AS \"합계의 최솟값\" FROM (SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\");",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "세출집행",
+     "q": "2026년 집행자별 지출금액 합계",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" WHERE \"결의일자\" >= '2026-01-01' AND \"결의일자\" < '2027-01-01' GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.",
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '집행자별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "세출집행",
+     "q": "2026년 개인별 지출금액 총액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" WHERE \"결의일자\" >= '2026-01-01' AND \"결의일자\" < '2027-01-01' GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.",
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '개인별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "세출집행",
+     "q": "부서별 지출금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "세출집행",
+     "q": "2025년 지출금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" WHERE \"결의일자\" >= '2025-01-01' AND \"결의일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "세출집행",
+     "q": "2025년의 지출금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" WHERE \"결의일자\" >= '2025-01-01' AND \"결의일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "세출집행",
+     "q": "월별 지출금액 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"결의일자\", 1, 7) AS \"월\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "세출집행",
+     "q": "월별 지출금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"결의일자\", 1, 7) AS \"월\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "세출집행",
+     "q": "2025년 대비 2026년 지출금액 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"결의일자\" >= '2025-01-01' AND \"결의일자\" < '2026-01-01' THEN \"지출금액\" END) AS \"2025년\", SUM(CASE WHEN \"결의일자\" >= '2026-01-01' AND \"결의일자\" < '2027-01-01' THEN \"지출금액\" END) AS \"2026년\", SUM(CASE WHEN \"결의일자\" >= '2026-01-01' AND \"결의일자\" < '2027-01-01' THEN \"지출금액\" END) - SUM(CASE WHEN \"결의일자\" >= '2025-01-01' AND \"결의일자\" < '2026-01-01' THEN \"지출금액\" END) AS \"증감\" FROM \"세출집행\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "세출집행",
+     "q": "지출금액 합계가 가장 큰 부서",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "세출집행",
+     "q": "지출금액이 제일 많은 부서",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "세출집행",
+     "q": "부서별 비목별 지출금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", \"비목\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\", \"비목\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "세출집행",
+     "q": "부서와 비목별 지출금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", \"비목\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\", \"비목\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "세출집행",
+     "q": "지출금액이 400000 이상인 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"세출집행\" WHERE \"지출금액\" >= 400000;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "세출집행",
+     "q": "지출금액이 400000을 넘는 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "세출집행",
+     "q": "지출금액이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"세출집행\" WHERE (\"지출금액\" > (SELECT AVG(\"지출금액\") FROM \"세출집행\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "세출집행",
+     "q": "지출금액 최댓값인 건은 어느 부서",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최댓값인",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "수급자지급현황",
+     "q": "개인별 지급금액 합계 보여줘",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "수급자지급현황",
+     "q": "대상자마다 지급금액 합계",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자마다'를 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "수급자지급현황",
+     "q": "대상자별 평균 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", AVG(\"지급금액\") AS \"평균_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "수급자지급현황",
+     "q": "사람별 지급금액 평균",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", AVG(\"지급금액\") AS \"평균_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "수급자지급현황",
+     "q": "대상자별 지급금액 최고액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최고액",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "수급자지급현황",
+     "q": "사람별 지급금액 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", MIN(\"지급금액\") AS \"최소_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "수급자지급현황",
+     "q": "개인별 가장 작은 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", MIN(\"지급금액\") AS \"최소_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)",
+      "가정: '가장 작은 지급금액'을 묶음마다의 최솟값으로 해석"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "수급자지급현황",
+     "q": "사람별 지급 횟수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", COUNT(*) AS \"건수\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "수급자지급현황",
+     "q": "대상자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"수급자번호\") AS \"인원(중복 제외)\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자 수'을(를) 서로 다른 수급자번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "수급자지급현황",
+     "q": "수급자번호 고유 개수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"수급자번호\") AS \"수급자번호 수(중복 제외)\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "수급자지급현황",
+     "q": "1인당 평균 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지급금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"수급자번호\"), 0) AS \"1인당_지급금액\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 수급자번호 수)로 계산(수급자번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "수급자지급현황",
+     "q": "지급금액 합계 상위 5명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\" ORDER BY 2 DESC LIMIT 5;",
+     "warnings": [],
+     "notes": [
+      "가정: '5명'을 수급자번호(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "수급자지급현황",
+     "q": "지급금액 총액 1위 대상자",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자'를 수급자번호(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "수급자지급현황",
+     "q": "읍면동별 1인당 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", SUM(\"지급금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"수급자번호\"), 0) AS \"1인당_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 수급자번호 수)로 계산(수급자번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "수급자지급현황",
+     "q": "읍면동별 몇 명인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", COUNT(DISTINCT \"수급자번호\") AS \"인원(중복 제외)\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 명'을(를) 서로 다른 수급자번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "수급자지급현황",
+     "q": "읍면동별 중복 없는 대상자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", COUNT(DISTINCT \"수급자번호\") AS \"인원(중복 제외)\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자 수'을(를) 서로 다른 수급자번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "수급자지급현황",
+     "q": "지급 3건 이상인 대상자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"수급자번호\", COUNT(*) AS \"건수\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자'를 수급자번호로 보고, 수급자번호마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "수급자지급현황",
+     "q": "사람별 지급금액 합계의 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MAX(\"합계_지급금액\") AS \"합계의 최댓값\" FROM (SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\");",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "수급자지급현황",
+     "q": "2026년 대상자별 지급금액 합계",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" WHERE \"지급일자\" >= '2026-01-01' AND \"지급일자\" < '2027-01-01' GROUP BY \"수급자번호\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '대상자별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "수급자지급현황",
+     "q": "2026년 개인별 지급금액 총액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" WHERE \"지급일자\" >= '2026-01-01' AND \"지급일자\" < '2027-01-01' GROUP BY \"수급자번호\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '개인별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "수급자지급현황",
+     "q": "읍면동별로 지급금액 합쳐줘",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 합쳐줘",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "수급자지급현황",
+     "q": "급여종류별 나이 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"급여종류\", AVG(\"나이\") AS \"평균_나이\" FROM \"수급자지급현황\" GROUP BY \"급여종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "수급자지급현황",
+     "q": "급여종류에 따른 평균 나이",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 따른",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "수급자지급현황",
+     "q": "월별 지급금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"지급일자\", 1, 7) AS \"월\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "수급자지급현황",
+     "q": "달마다 지급 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'달마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "수급자지급현황",
+     "q": "2025년 대비 2026년 지급금액 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"지급일자\" >= '2025-01-01' AND \"지급일자\" < '2026-01-01' THEN \"지급금액\" END) AS \"2025년\", SUM(CASE WHEN \"지급일자\" >= '2026-01-01' AND \"지급일자\" < '2027-01-01' THEN \"지급금액\" END) AS \"2026년\", SUM(CASE WHEN \"지급일자\" >= '2026-01-01' AND \"지급일자\" < '2027-01-01' THEN \"지급금액\" END) - SUM(CASE WHEN \"지급일자\" >= '2025-01-01' AND \"지급일자\" < '2026-01-01' THEN \"지급금액\" END) AS \"증감\" FROM \"수급자지급현황\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "수급자지급현황",
+     "q": "2025년보다 2026년에 지급금액 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "수급자지급현황",
+     "q": "읍면동별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "수급자지급현황",
+     "q": "지급금액이 제일 많은 읍면동",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "수급자지급현황",
+     "q": "읍면동별 급여종류별 지급금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", \"급여종류\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\", \"급여종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "수급자지급현황",
+     "q": "지급금액이 320000 이상인 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"수급자지급현황\" WHERE \"지급금액\" >= 320000;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "수급자지급현황",
+     "q": "지급금액이 320000을 넘는 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "수급자지급현황",
+     "q": "지원사업 종류는 몇 개",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"지원사업\") AS \"지원사업 수(중복 제외)\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "수급자지급현황",
+     "q": "지원사업 개수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"지원사업\") AS \"지원사업 수(중복 제외)\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [
+      "가정: '지원사업 개수'를 지원사업의 서로 다른 값 수로 계산(행 수가 아님)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "수급자지급현황",
+     "q": "평균 지급금액보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"수급자지급현황\" WHERE (\"지급금액\" > (SELECT AVG(\"지급금액\") FROM \"수급자지급현황\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "수급자지급현황",
+     "q": "지급금액이 가장 큰 건의 읍면동",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "한 건(행) 기준으로 가장 큰 행의 항목을 찾는 질문은 아직 지원하지 않습니다. '○○별 … 가장 많은 곳'(묶음 합계 기준)으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "민원접수처리",
+     "q": "민원인별 처리일수 합계",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "민원접수처리",
+     "q": "개인별 처리일수 합계 보여줘",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "민원접수처리",
+     "q": "사람별 처리일수 평균",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", AVG(\"처리일수\") AS \"평균_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "민원접수처리",
+     "q": "사람별 처리일수 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", MAX(\"처리일수\") AS \"최대_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "민원접수처리",
+     "q": "개인별 가장 큰 처리일수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", MAX(\"처리일수\") AS \"최대_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)",
+      "가정: '가장 큰 처리일수'를 묶음마다의 최댓값으로 해석"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "민원접수처리",
+     "q": "사람별 처리일수 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", MIN(\"처리일수\") AS \"최소_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "민원접수처리",
+     "q": "중복 없이 민원인 몇 명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "민원접수처리",
+     "q": "민원인ID 고유 개수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "민원접수처리",
+     "q": "1인당 처리일수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"처리일수\") * 1.0 / NULLIF(COUNT(DISTINCT \"민원인ID\"), 0) AS \"1인당_처리일수\" FROM \"민원접수처리\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 민원인ID 수)로 계산(민원인ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "민원접수처리",
+     "q": "민원유형별 1인당 평균 처리일수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") * 1.0 / NULLIF(COUNT(DISTINCT \"민원인ID\"), 0) AS \"1인당_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 민원인ID 수)로 계산(민원인ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "민원접수처리",
+     "q": "민원유형별 인원",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", COUNT(DISTINCT \"민원인ID\") AS \"인원(중복 제외)\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [
+      "가정: '인원'을(를) 서로 다른 민원인ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "민원접수처리",
+     "q": "민원유형별 중복 없는 민원인 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "민원접수처리",
+     "q": "민원이 3회 이상인 사람 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"민원인ID\", COUNT(*) AS \"건수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '사람'를 민원인ID로 보고, 민원인ID마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "민원접수처리",
+     "q": "민원인별 처리일수 합계 중 가장 큰 값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "민원접수처리",
+     "q": "개인별 처리일수 합계의 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MIN(\"합계_처리일수\") AS \"합계의 최솟값\" FROM (SELECT \"민원인ID\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\");",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "민원접수처리",
+     "q": "2026년 민원인별 처리일수 합계",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "민원접수처리",
+     "q": "2026년의 사람별 처리일수 합",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" WHERE \"신청일자\" >= '2026-01-01' AND \"신청일자\" < '2027-01-01' GROUP BY \"민원인ID\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '사람별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "민원접수처리",
+     "q": "민원유형마다 처리일수 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "민원접수처리",
+     "q": "처리부서별 평균 만족도",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"처리부서\", AVG(\"만족도\") AS \"평균_만족도\" FROM \"민원접수처리\" GROUP BY \"처리부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "민원접수처리",
+     "q": "2025년 처리일수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" WHERE \"신청일자\" >= '2025-01-01' AND \"신청일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "민원접수처리",
+     "q": "2025년에 처리일수 얼마야",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" WHERE \"신청일자\" >= '2025-01-01' AND \"신청일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "민원접수처리",
+     "q": "달마다 민원 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'달마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "민원접수처리",
+     "q": "2025년 대비 2026년 처리일수 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"신청일자\" >= '2025-01-01' AND \"신청일자\" < '2026-01-01' THEN \"처리일수\" END) AS \"2025년\", SUM(CASE WHEN \"신청일자\" >= '2026-01-01' AND \"신청일자\" < '2027-01-01' THEN \"처리일수\" END) AS \"2026년\", SUM(CASE WHEN \"신청일자\" >= '2026-01-01' AND \"신청일자\" < '2027-01-01' THEN \"처리일수\" END) - SUM(CASE WHEN \"신청일자\" >= '2025-01-01' AND \"신청일자\" < '2026-01-01' THEN \"처리일수\" END) AS \"증감\" FROM \"민원접수처리\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "민원접수처리",
+     "q": "2025년보다 2026년에 처리일수 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "민원접수처리",
+     "q": "민원유형별 민원 비율",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [
+      "가정: '비율'을 민원유형별 건수의 구성비(전체 대비)로 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "민원접수처리",
+     "q": "민원유형 중 처리일수 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "민원접수처리",
+     "q": "민원유형별 처리부서별 처리일수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", \"처리부서\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\", \"처리부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "민원접수처리",
+     "q": "민원유형과 처리부서별 처리일수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", \"처리부서\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\", \"처리부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "민원접수처리",
+     "q": "처리일수가 23 이상인 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"민원접수처리\" WHERE \"처리일수\" >= 23;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "민원접수처리",
+     "q": "처리일수 23 이상 몇 건",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"민원접수처리\" WHERE \"처리일수\" >= 23;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "민원접수처리",
+     "q": "처리결과 종류는 몇 개",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"처리결과\") AS \"처리결과 수(중복 제외)\" FROM \"민원접수처리\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "민원접수처리",
+     "q": "처리일수가 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"민원접수처리\" WHERE (\"처리일수\" > (SELECT AVG(\"처리일수\") FROM \"민원접수처리\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "민원접수처리",
+     "q": "평균 처리일수보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"민원접수처리\" WHERE (\"처리일수\" > (SELECT AVG(\"처리일수\") FROM \"민원접수처리\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "초과근무실적",
+     "q": "각 공무원의 시간외근무시간 합계",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "초과근무실적",
+     "q": "공무원별 최대 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원별'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "초과근무실적",
+     "q": "공무원별 최소 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원별'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "초과근무실적",
+     "q": "사람별 시간외근무시간 최솟값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "초과근무실적",
+     "q": "사람별 근무 횟수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "초과근무실적",
+     "q": "개인별 근무 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "초과근무실적",
+     "q": "중복 없이 공무원 몇 명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'몇 명'을(를) 중복 없이 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다. 행(건) 수를 원하면 '건수'로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "초과근무실적",
+     "q": "사번 고유 개수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'고유' 뒤에 셀 항목을 찾지 못했습니다. 예: \"서로 다른 사업명 수\"",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "초과근무실적",
+     "q": "1인당 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "초과근무실적",
+     "q": "시간외근무시간 합계 기준 상위 공무원 10명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'10명'을 나타내는 항목(이름·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "초과근무실적",
+     "q": "시간외근무시간 총액 1위 공무원",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "무엇(어느 항목)별로 순위를 매길지 질문에 없습니다. 예: \"부서별 … 가장 많은 곳\"",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "초과근무실적",
+     "q": "부서별 1인당 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "초과근무실적",
+     "q": "부서별 1인당 평균 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "초과근무실적",
+     "q": "부서별 공무원 수",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(*) AS \"건수\" FROM \"초과근무실적\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "초과근무실적",
+     "q": "부서별 중복 없는 공무원 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'중복 없는' 뒤에 셀 항목을 찾지 못했습니다. 예: \"서로 다른 사업명 수\"",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "초과근무실적",
+     "q": "3번 이상 근무한 공무원는 몇 명",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"초과근무실적\";",
+     "warnings": [],
+     "notes": [
+      "가정: '이상'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "초과근무실적",
+     "q": "근무이 3회 이상인 사람 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람'를 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "초과근무실적",
+     "q": "사람별 시간외근무시간 합계의 최댓값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "초과근무실적",
+     "q": "공무원별 시간외근무시간 합계 중 가장 큰 값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원별'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "초과근무실적",
+     "q": "2026년의 사람별 시간외근무시간 합",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "초과근무실적",
+     "q": "2026년 개인별 시간외근무시간 총액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "초과근무실적",
+     "q": "부서별로 시간외근무시간 합쳐줘",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 합쳐줘",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "초과근무실적",
+     "q": "부서마다 시간외근무시간 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "초과근무실적",
+     "q": "직급별 평균 수당",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"직급\", AVG(\"수당\") AS \"평균_수당\" FROM \"초과근무실적\" GROUP BY \"직급\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "초과근무실적",
+     "q": "2025년 시간외근무시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" WHERE \"근무일자\" >= '2025-01-01' AND \"근무일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "초과근무실적",
+     "q": "2025년보다 2026년에 시간외근무시간 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "초과근무실적",
+     "q": "부서별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"초과근무실적\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "초과근무실적",
+     "q": "시간외근무시간이 제일 많은 부서",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY \"부서\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [
+      "가정: '시간외근무시간'은 값이 작은 항목이지만 '많은/얼마'로 물어 합계로 계산(평균이 필요하면 '평균'을 붙이세요)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "초과근무실적",
+     "q": "부서와 직급별 시간외근무시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", \"직급\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY \"부서\", \"직급\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "초과근무실적",
+     "q": "근무유형 개수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"근무유형\") AS \"근무유형 수(중복 제외)\" FROM \"초과근무실적\";",
+     "warnings": [],
+     "notes": [
+      "가정: '근무유형 개수'를 근무유형의 서로 다른 값 수로 계산(행 수가 아님)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "초과근무실적",
+     "q": "평균 시간외근무시간보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"초과근무실적\" WHERE (\"시간외근무시간\" > (SELECT AVG(\"시간외근무시간\") FROM \"초과근무실적\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "공공체육시설이용내역",
+     "q": "회원마다 결제금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "공공체육시설이용내역",
+     "q": "회원마다 결제금액 평균은?",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", AVG(\"결제금액\") AS \"평균_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "공공체육시설이용내역",
+     "q": "회원별 결제금액 최고액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최고액",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "공공체육시설이용내역",
+     "q": "회원별 최소 결제금액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", MIN(\"결제금액\") AS \"최소_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "공공체육시설이용내역",
+     "q": "전체 인원은 몇 명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"회원ID\") AS \"인원(중복 제외)\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '인원'을(를) 서로 다른 회원ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "공공체육시설이용내역",
+     "q": "중복 없이 회원 몇 명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"회원명\") AS \"인원(중복 제외)\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '회원 몇 명'을(를) 서로 다른 회원명 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "공공체육시설이용내역",
+     "q": "1인당 평균 결제금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"결제금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"회원ID\"), 0) AS \"1인당_결제금액\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 회원ID 수)로 계산(회원ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "공공체육시설이용내역",
+     "q": "회원 1명당 결제금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"결제금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"회원ID\"), 0) AS \"1인당_결제금액\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '회원 1명당'을 (합계 ÷ 서로 다른 회원ID 수)로 계산(회원ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액 합계 상위 5명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\", \"회원명\" ORDER BY 3 DESC LIMIT 5;",
+     "warnings": [],
+     "notes": [
+      "가정: '5명'을 회원ID(회원명 함께 표시)(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액 합계 기준 상위 회원 10명",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\" ORDER BY 2 DESC LIMIT 10;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 1인당 결제금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", SUM(\"결제금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"회원ID\"), 0) AS \"1인당_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 회원ID 수)로 계산(회원ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "공공체육시설이용내역",
+     "q": "시설명마다 한 사람당 결제금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", SUM(\"결제금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"회원ID\"), 0) AS \"1인당_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '한 사람당'을 (합계 ÷ 서로 다른 회원ID 수)로 계산(회원ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 몇 명인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", COUNT(DISTINCT \"회원ID\") AS \"인원(중복 제외)\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 명'을(를) 서로 다른 회원ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 중복 없는 회원 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", COUNT(DISTINCT \"회원명\") AS \"인원(중복 제외)\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '회원 수'을(를) 서로 다른 회원명 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "공공체육시설이용내역",
+     "q": "이용 3건 이상인 회원 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"회원ID\", COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '회원'를 회원ID로 보고, 회원ID마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "공공체육시설이용내역",
+     "q": "이용이 3회 이상인 사람 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"회원ID\", COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '사람'를 회원ID로 보고, 회원ID마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "공공체육시설이용내역",
+     "q": "사람별 결제금액 합계의 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MAX(\"합계_결제금액\") AS \"합계의 최댓값\" FROM (SELECT \"회원ID\", \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\", \"회원명\");",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "공공체육시설이용내역",
+     "q": "2026년의 사람별 결제금액 합",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" WHERE \"이용일\" >= '2026-01-01' AND \"이용일\" < '2027-01-01' GROUP BY \"회원ID\", \"회원명\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-29만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '사람별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "공공체육시설이용내역",
+     "q": "2026년 개인별 결제금액 총액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" WHERE \"이용일\" >= '2026-01-01' AND \"이용일\" < '2027-01-01' GROUP BY \"회원ID\", \"회원명\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-29만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '개인별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별로 결제금액 합쳐줘",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 합쳐줘",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "공공체육시설이용내역",
+     "q": "시설명마다 결제금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "공공체육시설이용내역",
+     "q": "2025년의 결제금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" WHERE \"이용일\" >= '2025-01-01' AND \"이용일\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "공공체육시설이용내역",
+     "q": "2025년에 결제금액 얼마야",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" WHERE \"이용일\" >= '2025-01-01' AND \"이용일\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "공공체육시설이용내역",
+     "q": "달마다 이용 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'달마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "공공체육시설이용내역",
+     "q": "2025년보다 2026년에 결제금액 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액이 제일 많은 시설명",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "공공체육시설이용내역",
+     "q": "시설명과 연령대별 결제금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", \"연령대\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\", \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액 16000 이상 몇 건",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" WHERE \"결제금액\" >= 16000;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액이 16000을 넘는 건수",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [
+      "'결제금액' 대신 건수를 셉니다('건수'를 명시함)",
+      "가정: '넘는'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "공공체육시설이용내역",
+     "q": "프로그램명 종류는 몇 개",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"프로그램명\") AS \"프로그램명 수(중복 제외)\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "공공체육시설이용내역",
+     "q": "서로 다른 프로그램명 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"프로그램명\") AS \"프로그램명 수(중복 제외)\" FROM \"공공체육시설이용내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" WHERE (\"결제금액\" > (SELECT AVG(\"결제금액\") FROM \"공공체육시설이용내역\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "공공체육시설이용내역",
+     "q": "평균 결제금액보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" WHERE (\"결제금액\" > (SELECT AVG(\"결제금액\") FROM \"공공체육시설이용내역\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액이 가장 큰 건의 시설명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "한 건(행) 기준으로 가장 큰 행의 항목을 찾는 질문은 아직 지원하지 않습니다. '○○별 … 가장 많은 곳'(묶음 합계 기준)으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "공공체육시설이용내역",
+     "q": "결제금액 최댓값인 건은 어느 시설명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최댓값인",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "교육훈련실적",
+     "q": "직원별 교육시간 합계",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "교육훈련실적",
+     "q": "직원마다 교육시간 평균은?",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원마다'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "교육훈련실적",
+     "q": "사람별 교육시간 최댓값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "교육훈련실적",
+     "q": "개인별 가장 큰 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "교육훈련실적",
+     "q": "개인별 가장 작은 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "교육훈련실적",
+     "q": "직원 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "질문에서 이 표의 항목을 하나도 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "교육훈련실적",
+     "q": "직원는 모두 몇 명이야?",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "질문에서 이 표의 항목을 하나도 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "교육훈련실적",
+     "q": "1인당 평균 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "교육훈련실적",
+     "q": "1인당 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "교육훈련실적",
+     "q": "교육시간 합계 상위 5명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'5명'을 나타내는 항목(이름·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "교육훈련실적",
+     "q": "교육시간 합계 기준 상위 직원 10명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원'을 나타내는 항목(이름·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "교육훈련실적",
+     "q": "과정분류별 1인당 평균 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'1인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "교육훈련실적",
+     "q": "과정분류마다 한 사람당 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'한 사람당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "교육훈련실적",
+     "q": "3번 이상 수강한 직원는 몇 명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원'를 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "교육훈련실적",
+     "q": "수강이 3회 이상인 사람 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람'를 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "교육훈련실적",
+     "q": "직원별 교육시간 합계의 평균",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "교육훈련실적",
+     "q": "2026년 직원별 교육시간 합계",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "교육훈련실적",
+     "q": "2026년의 사람별 교육시간 합",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'사람별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "교육훈련실적",
+     "q": "과정분류별 교육시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "교육훈련실적",
+     "q": "과정분류마다 교육시간 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "교육훈련실적",
+     "q": "교육방법별 평균 평가점수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"교육방법\", AVG(\"평가점수\") AS \"평균_평가점수\" FROM \"교육훈련실적\" GROUP BY \"교육방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "교육훈련실적",
+     "q": "교육방법별 평가점수 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"교육방법\", AVG(\"평가점수\") AS \"평균_평가점수\" FROM \"교육훈련실적\" GROUP BY \"교육방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "교육훈련실적",
+     "q": "2025년 교육시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" WHERE \"교육일자\" >= '2025-01-01' AND \"교육일자\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "교육훈련실적",
+     "q": "2025년에 교육시간 얼마야",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" WHERE \"교육일자\" >= '2025-01-01' AND \"교육일자\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "교육훈련실적",
+     "q": "월별 교육시간 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"교육일자\", 1, 7) AS \"월\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "교육훈련실적",
+     "q": "달마다 수강 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'달마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "교육훈련실적",
+     "q": "2025년 대비 2026년 교육시간 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"교육일자\" >= '2025-01-01' AND \"교육일자\" < '2026-01-01' THEN \"교육시간\" END) AS \"2025년\", SUM(CASE WHEN \"교육일자\" >= '2026-01-01' AND \"교육일자\" < '2027-01-01' THEN \"교육시간\" END) AS \"2026년\", SUM(CASE WHEN \"교육일자\" >= '2026-01-01' AND \"교육일자\" < '2027-01-01' THEN \"교육시간\" END) - SUM(CASE WHEN \"교육일자\" >= '2025-01-01' AND \"교육일자\" < '2026-01-01' THEN \"교육시간\" END) AS \"증감\" FROM \"교육훈련실적\";",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.",
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-29만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "교육훈련실적",
+     "q": "과정분류별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "교육훈련실적",
+     "q": "과정분류별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "교육훈련실적",
+     "q": "교육시간 합계가 가장 큰 과정분류",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "교육훈련실적",
+     "q": "교육시간이 제일 많은 과정분류",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "교육훈련실적",
+     "q": "과정분류별 교육방법별 교육시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", \"교육방법\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\", \"교육방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "교육훈련실적",
+     "q": "과정분류와 교육방법별 교육시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", \"교육방법\", SUM(\"교육시간\") AS \"합계_교육시간\" FROM \"교육훈련실적\" GROUP BY \"과정분류\", \"교육방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "교육훈련실적",
+     "q": "교육시간이 26 이상인 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"교육훈련실적\" WHERE \"교육시간\" >= 26;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "교육훈련실적",
+     "q": "과정명 개수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"과정명\") AS \"과정명 수(중복 제외)\" FROM \"교육훈련실적\";",
+     "warnings": [],
+     "notes": [
+      "가정: '과정명 개수'를 과정명의 서로 다른 값 수로 계산(행 수가 아님)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "교육훈련실적",
+     "q": "평균 교육시간보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"교육훈련실적\" WHERE (\"교육시간\" > (SELECT AVG(\"교육시간\") FROM \"교육훈련실적\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "조달계약내역",
+     "q": "거래처코드별 계약금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"거래처코드\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"거래처코드\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "조달계약내역",
+     "q": "각 업체의 계약금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "조달계약내역",
+     "q": "업체별 평균 계약금액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", AVG(\"계약금액\") AS \"평균_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "조달계약내역",
+     "q": "업체마다 계약금액 평균은?",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", AVG(\"계약금액\") AS \"평균_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "조달계약내역",
+     "q": "업체별 계약금액 최고액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최고액",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "조달계약내역",
+     "q": "업체별 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", COUNT(*) AS \"건수\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "조달계약내역",
+     "q": "업체마다 몇 건인지",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", COUNT(*) AS \"건수\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "조달계약내역",
+     "q": "업체 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"거래처코드\") AS \"업체 수(중복 제외)\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 곳'을 서로 다른 거래처코드 수로 계산(같은 업체의 여러 건은 한 곳)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "조달계약내역",
+     "q": "거래처코드 고유 개수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"거래처코드\") AS \"거래처코드 수(중복 제외)\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "조달계약내역",
+     "q": "계약금액이 가장 많은 업체",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "조달계약내역",
+     "q": "계약금액 총액 1위 업체",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "조달계약내역",
+     "q": "계약방법별 업체당 평균 계약금액",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", AVG(\"계약금액\") AS \"평균_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "조달계약내역",
+     "q": "계약방법별 업체 1곳당 계약금액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 곳당",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "조달계약내역",
+     "q": "계약방법별 업체 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", COUNT(DISTINCT \"거래처코드\") AS \"업체 수(중복 제외)\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 곳'을 서로 다른 거래처코드 수로 계산(같은 업체의 여러 건은 한 곳)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "조달계약내역",
+     "q": "계약방법별 몇 곳인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", COUNT(DISTINCT \"거래처코드\") AS \"업체 수(중복 제외)\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 곳'을 서로 다른 거래처코드 수로 계산(같은 업체의 여러 건은 한 곳)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "조달계약내역",
+     "q": "계약 3건 이상인 업체 수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "숫자 조건이 어느 항목에 걸리는지 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "조달계약내역",
+     "q": "3번 이상 계약한 업체는 몇 곳",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"거래처코드\") AS \"업체 수(중복 제외)\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 곳'을 서로 다른 거래처코드 수로 계산(같은 업체의 여러 건은 한 곳)",
+      "가정: '이상'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "조달계약내역",
+     "q": "업체별 계약금액 합계의 최댓값",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT MAX(\"합계_계약금액\") AS \"합계의 최댓값\" FROM (SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\");",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "조달계약내역",
+     "q": "업체별 계약금액 합계의 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT AVG(\"합계_계약금액\") AS \"합계의 평균\" FROM (SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\");",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "조달계약내역",
+     "q": "2026년 업체별 계약금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" WHERE \"계약일자\" >= '2026-01-01' AND \"계약일자\" < '2027-01-01' GROUP BY \"업체명\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-27만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "조달계약내역",
+     "q": "2026년 업체별 계약금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" WHERE \"계약일자\" >= '2026-01-01' AND \"계약일자\" < '2027-01-01' GROUP BY \"업체명\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-27만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "조달계약내역",
+     "q": "계약방법마다 계약금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "조달계약내역",
+     "q": "계약종류별 평균 계약일수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약종류\", AVG(\"계약일수\") AS \"평균_계약일수\" FROM \"조달계약내역\" GROUP BY \"계약종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "조달계약내역",
+     "q": "계약종류별 계약일수 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약종류\", AVG(\"계약일수\") AS \"평균_계약일수\" FROM \"조달계약내역\" GROUP BY \"계약종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "조달계약내역",
+     "q": "2025년에 계약금액 얼마야",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" WHERE \"계약일자\" >= '2025-01-01' AND \"계약일자\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-05 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "조달계약내역",
+     "q": "월별 계약금액 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"계약일자\", 1, 7) AS \"월\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "조달계약내역",
+     "q": "달마다 계약 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'달마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "조달계약내역",
+     "q": "2025년 대비 2026년 계약금액 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"계약일자\" >= '2025-01-01' AND \"계약일자\" < '2026-01-01' THEN \"계약금액\" END) AS \"2025년\", SUM(CASE WHEN \"계약일자\" >= '2026-01-01' AND \"계약일자\" < '2027-01-01' THEN \"계약금액\" END) AS \"2026년\", SUM(CASE WHEN \"계약일자\" >= '2026-01-01' AND \"계약일자\" < '2027-01-01' THEN \"계약금액\" END) - SUM(CASE WHEN \"계약일자\" >= '2025-01-01' AND \"계약일자\" < '2026-01-01' THEN \"계약금액\" END) AS \"증감\" FROM \"조달계약내역\";",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-05 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.",
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-27만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "조달계약내역",
+     "q": "계약방법별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "조달계약내역",
+     "q": "계약방법별 계약 비율",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [
+      "가정: '비율'을 계약방법별 건수의 구성비(전체 대비)로 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "조달계약내역",
+     "q": "계약방법 중 계약금액 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "조달계약내역",
+     "q": "계약방법별 계약종류별 계약금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", \"계약종류\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\", \"계약종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "조달계약내역",
+     "q": "계약금액 100000000 이상 몇 건",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"조달계약내역\" WHERE \"계약금액\" >= 100000000;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "조달계약내역",
+     "q": "계약금액이 100000000을 넘는 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "조달계약내역",
+     "q": "건명 종류는 몇 개",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"건명\") AS \"건명 수(중복 제외)\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "조달계약내역",
+     "q": "서로 다른 건명 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"건명\") AS \"건명 수(중복 제외)\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "조달계약내역",
+     "q": "평균 계약금액보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"조달계약내역\" WHERE (\"계약금액\" > (SELECT AVG(\"계약금액\") FROM \"조달계약내역\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "도서관대출",
+     "q": "사람별 대출권수의 합",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"이용자ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 이용자ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "도서관대출",
+     "q": "각 대출자의 대출권수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "도서관대출",
+     "q": "대출자별 평균 대출권수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", AVG(\"대출권수\") AS \"평균_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "도서관대출",
+     "q": "대출자마다 대출권수 평균은?",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", AVG(\"대출권수\") AS \"평균_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "도서관대출",
+     "q": "사람별 대출권수 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", MAX(\"대출권수\") AS \"최대_대출권수\" FROM \"도서관대출\" GROUP BY \"이용자ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 이용자ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "도서관대출",
+     "q": "사람별 대출권수 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", MIN(\"대출권수\") AS \"최소_대출권수\" FROM \"도서관대출\" GROUP BY \"이용자ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 이용자ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "도서관대출",
+     "q": "개인별 가장 작은 대출권수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", MIN(\"대출권수\") AS \"최소_대출권수\" FROM \"도서관대출\" GROUP BY \"이용자ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 이용자ID별로 해석(사람을 나타내는 항목으로 추정)",
+      "가정: '가장 작은 대출권수'를 묶음마다의 최솟값으로 해석"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "도서관대출",
+     "q": "대출자별 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", COUNT(*) AS \"건수\" FROM \"도서관대출\" GROUP BY \"대출자명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "도서관대출",
+     "q": "대출자마다 몇 건인지",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", COUNT(*) AS \"건수\" FROM \"도서관대출\" GROUP BY \"대출자명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "도서관대출",
+     "q": "대출자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"이용자ID\") AS \"인원(중복 제외)\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대출자 수'을(를) 서로 다른 이용자ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "도서관대출",
+     "q": "이용자ID 고유 개수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"이용자ID\") AS \"이용자ID 수(중복 제외)\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "도서관대출",
+     "q": "대출자 1명당 대출권수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"대출권수\") * 1.0 / NULLIF(COUNT(DISTINCT \"대출자명\"), 0) AS \"1인당_대출권수\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1명당'을 (합계 ÷ 서로 다른 대출자명 수)로 계산(대출자명을 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "도서관대출",
+     "q": "인당 대출권수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"대출권수\") * 1.0 / NULLIF(COUNT(DISTINCT \"이용자ID\"), 0) AS \"1인당_대출권수\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [
+      "가정: '인당'을 (합계 ÷ 서로 다른 이용자ID 수)로 계산(이용자ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "도서관대출",
+     "q": "대출권수 합계 상위 5명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"이용자ID\" ORDER BY 2 DESC LIMIT 5;",
+     "warnings": [],
+     "notes": [
+      "가정: '5명'을 이용자ID(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "도서관대출",
+     "q": "도서분류마다 한 사람당 대출권수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", SUM(\"대출권수\") * 1.0 / NULLIF(COUNT(DISTINCT \"이용자ID\"), 0) AS \"1인당_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [
+      "가정: '한 사람당'을 (합계 ÷ 서로 다른 이용자ID 수)로 계산(이용자ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "도서관대출",
+     "q": "도서분류별 대출자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", COUNT(DISTINCT \"이용자ID\") AS \"인원(중복 제외)\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대출자 수'을(를) 서로 다른 이용자ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "도서관대출",
+     "q": "도서분류별 몇 명인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", COUNT(DISTINCT \"이용자ID\") AS \"인원(중복 제외)\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [
+      "가정: '몇 명'을(를) 서로 다른 이용자ID 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "도서관대출",
+     "q": "대출 3건 이상인 대출자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"이용자ID\", COUNT(*) AS \"건수\" FROM \"도서관대출\" GROUP BY \"이용자ID\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '대출자'를 이용자ID로 보고, 이용자ID마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "도서관대출",
+     "q": "대출자별 대출권수 합계 중 가장 큰 값",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT MAX(\"합계_대출권수\") AS \"합계의 최댓값\" FROM (SELECT \"대출자명\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\");",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "도서관대출",
+     "q": "대출자별 대출권수 합계의 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT AVG(\"합계_대출권수\") AS \"합계의 평균\" FROM (SELECT \"대출자명\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\");",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "도서관대출",
+     "q": "2026년 대출자별 대출권수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" WHERE \"대출일\" >= '2026-01-01' AND \"대출일\" < '2027-01-01' GROUP BY \"대출자명\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P13 기간 한정 사람별 합계",
+     "table": "도서관대출",
+     "q": "2026년 개인별 대출권수 총액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"이용자ID\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" WHERE \"대출일\" >= '2026-01-01' AND \"대출일\" < '2027-01-01' GROUP BY \"이용자ID\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '개인별'을 이용자ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "도서관대출",
+     "q": "도서분류마다 대출권수 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "도서관대출",
+     "q": "연령대별 평균 반납지연일수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"연령대\", AVG(\"반납지연일수\") AS \"평균_반납지연일수\" FROM \"도서관대출\" GROUP BY \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "도서관대출",
+     "q": "연령대에 따른 평균 반납지연일수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 따른",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "도서관대출",
+     "q": "2025년의 대출권수 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" WHERE \"대출일\" >= '2025-01-01' AND \"대출일\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "도서관대출",
+     "q": "2025년에 대출권수 얼마야",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" WHERE \"대출일\" >= '2025-01-01' AND \"대출일\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [
+      "가정: '대출권수'은 값이 작은 항목이지만 '많은/얼마'로 물어 합계로 계산(평균이 필요하면 '평균'을 붙이세요)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "도서관대출",
+     "q": "월별 대출권수 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"대출일\", 1, 7) AS \"월\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "도서관대출",
+     "q": "월별 대출권수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"대출일\", 1, 7) AS \"월\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "도서관대출",
+     "q": "2025년 대비 2026년 대출권수 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"대출일\" >= '2025-01-01' AND \"대출일\" < '2026-01-01' THEN \"대출권수\" END) AS \"2025년\", SUM(CASE WHEN \"대출일\" >= '2026-01-01' AND \"대출일\" < '2027-01-01' THEN \"대출권수\" END) AS \"2026년\", SUM(CASE WHEN \"대출일\" >= '2026-01-01' AND \"대출일\" < '2027-01-01' THEN \"대출권수\" END) - SUM(CASE WHEN \"대출일\" >= '2025-01-01' AND \"대출일\" < '2026-01-01' THEN \"대출권수\" END) AS \"증감\" FROM \"도서관대출\";",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-02 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다.",
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "도서관대출",
+     "q": "도서분류별 건수 비중",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "도서관대출",
+     "q": "대출권수 합계가 가장 큰 도서분류",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "도서관대출",
+     "q": "도서분류 중 대출권수 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "도서관대출",
+     "q": "도서분류와 연령대별 대출권수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", \"연령대\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\", \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "도서관대출",
+     "q": "대출권수 6 이상 몇 건",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"도서관대출\" WHERE \"대출권수\" >= 6;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "도서관대출",
+     "q": "도서관명 개수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"도서관명\") AS \"도서관명 수(중복 제외)\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [
+      "가정: '도서관명 개수'를 도서관명의 서로 다른 값 수로 계산(행 수가 아님)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "도서관대출",
+     "q": "서로 다른 도서관명 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"도서관명\") AS \"도서관명 수(중복 제외)\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "도서관대출",
+     "q": "대출권수가 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"도서관대출\" WHERE (\"대출권수\" > (SELECT AVG(\"대출권수\") FROM \"도서관대출\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    }
+   ]
+  },
+  "holdout": {
+   "total": 111,
+   "tally": {
+    "correct": 78,
+    "refused": 26,
+    "wrong_assumed": 3,
+    "wrong_confirmed": 4
+   },
+   "byType": {
+    "P03": {
+     "name": "사람별 최대",
+     "n": 6,
+     "correct": 4,
+     "refused": 2
+    },
+    "P06": {
+     "name": "인원(주체) 수",
+     "n": 1,
+     "correct": 1
+    },
+    "P07": {
+     "name": "1인당 평균",
+     "n": 7,
+     "correct": 4,
+     "refused": 1,
+     "wrong_confirmed": 2
+    },
+    "P09": {
+     "name": "그룹별 1인당",
+     "n": 5,
+     "correct": 5
+    },
+    "P10": {
+     "name": "그룹별 인원 수",
+     "n": 3,
+     "correct": 1,
+     "wrong_confirmed": 2
+    },
+    "P12": {
+     "name": "사람별 합계의 요약(2단계)",
+     "n": 4,
+     "correct": 3,
+     "refused": 1
+    },
+    "G01": {
+     "name": "그룹 합계",
+     "n": 5,
+     "correct": 4,
+     "refused": 1
+    },
+    "G02": {
+     "name": "그룹 평균",
+     "n": 6,
+     "correct": 5,
+     "refused": 1
+    },
+    "G05": {
+     "name": "연도 비교 증감",
+     "n": 6,
+     "refused": 4,
+     "correct": 2
+    },
+    "G06": {
+     "name": "구성비",
+     "n": 6,
+     "correct": 6
+    },
+    "G10": {
+     "name": "고유 항목 수",
+     "n": 5,
+     "correct": 5
+    },
+    "G11": {
+     "name": "평균 초과 건수",
+     "n": 6,
+     "correct": 6
+    },
+    "G12": {
+     "name": "최댓값 행의 범주",
+     "n": 4,
+     "refused": 4
+    },
+    "P05": {
+     "name": "사람별 건수",
+     "n": 7,
+     "correct": 5,
+     "refused": 2
+    },
+    "P11": {
+     "name": "N건 이상 주체 수",
+     "n": 3,
+     "correct": 2,
+     "refused": 1
+    },
+    "G03": {
+     "name": "연도 한정 합계",
+     "n": 4,
+     "correct": 4
+    },
+    "G07": {
+     "name": "최대 그룹",
+     "n": 5,
+     "correct": 5
+    },
+    "G08": {
+     "name": "교차 집계",
+     "n": 5,
+     "correct": 5
+    },
+    "P02": {
+     "name": "사람별 평균",
+     "n": 5,
+     "refused": 4,
+     "correct": 1
+    },
+    "P04": {
+     "name": "사람별 최소",
+     "n": 4,
+     "refused": 2,
+     "correct": 2
+    },
+    "P08": {
+     "name": "상위 주체",
+     "n": 3,
+     "correct": 2,
+     "refused": 1
+    },
+    "G04": {
+     "name": "월별 추이",
+     "n": 4,
+     "correct": 4
+    },
+    "P01": {
+     "name": "사람별 합계",
+     "n": 3,
+     "refused": 2,
+     "correct": 1
+    },
+    "G09": {
+     "name": "조건 건수",
+     "n": 4,
+     "correct": 1,
+     "wrong_assumed": 3
+    }
+   },
+   "rows": [
+    {
+     "cat": "P03 사람별 최대",
+     "table": "세출집행",
+     "q": "사람별 지출금액 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"직원번호\", \"이름\", MAX(\"지출금액\") AS \"최대_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\";",
+     "warnings": [
+      "결과에 개인정보로 보이는 항목이 있습니다. 외부 공유 전 마스킹하세요."
+     ],
+     "notes": [
+      "가정: '사람별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P06 인원(주체) 수",
+     "table": "세출집행",
+     "q": "집행자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"직원번호\") AS \"인원(중복 제외)\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [
+      "가정: '집행자 수'을(를) 서로 다른 직원번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "세출집행",
+     "q": "1인당 평균 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지출금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"직원번호\"), 0) AS \"1인당_지출금액\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 직원번호 수)로 계산(직원번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "세출집행",
+     "q": "한 사람당 평균 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지출금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"직원번호\"), 0) AS \"1인당_지출금액\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [
+      "가정: '한 사람당'을 (합계 ÷ 서로 다른 직원번호 수)로 계산(직원번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "세출집행",
+     "q": "부서별 1인당 평균 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"직원번호\"), 0) AS \"1인당_지출금액\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 직원번호 수)로 계산(직원번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "세출집행",
+     "q": "부서마다 한 사람당 지출금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"직원번호\"), 0) AS \"1인당_지출금액\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '한 사람당'을 (합계 ÷ 서로 다른 직원번호 수)로 계산(직원번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "세출집행",
+     "q": "부서별 중복 없는 집행자 수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(DISTINCT \"직원번호\") AS \"인원(중복 제외)\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '집행자 수'을(를) 서로 다른 직원번호 수로 계산(같은 사람의 여러 건은 한 명)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "세출집행",
+     "q": "사람별 지출금액 합계의 최댓값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MAX(\"합계_지출금액\") AS \"합계의 최댓값\" FROM (SELECT \"직원번호\", \"이름\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"직원번호\", \"이름\");",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 직원번호(이름 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "세출집행",
+     "q": "부서마다 지출금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"지출금액\") AS \"합계_지출금액\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "세출집행",
+     "q": "비목별 증빙건수 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"비목\", AVG(\"증빙건수\") AS \"평균_증빙건수\", COUNT(*) AS \"건수\" FROM \"세출집행\" GROUP BY \"비목\";",
+     "warnings": [],
+     "notes": [],
+     "tolerant": true,
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "세출집행",
+     "q": "비목에 따른 평균 증빙건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 따른",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "세출집행",
+     "q": "2025년보다 2026년에 지출금액 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "세출집행",
+     "q": "부서별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "세출집행",
+     "q": "부서별 집행 비율",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"세출집행\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '비율'을 부서별 건수의 구성비(전체 대비)로 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "세출집행",
+     "q": "사업명 종류는 몇 개",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"사업명\") AS \"사업명 수(중복 제외)\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "세출집행",
+     "q": "서로 다른 사업명 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"사업명\") AS \"사업명 수(중복 제외)\" FROM \"세출집행\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "세출집행",
+     "q": "평균 지출금액보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"세출집행\" WHERE (\"지출금액\" > (SELECT AVG(\"지출금액\") FROM \"세출집행\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "세출집행",
+     "q": "지출금액이 가장 큰 건의 부서",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "한 건(행) 기준으로 가장 큰 행의 항목을 찾는 질문은 아직 지원하지 않습니다. '○○별 … 가장 많은 곳'(묶음 합계 기준)으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "수급자지급현황",
+     "q": "대상자별 최대 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", MAX(\"지급금액\") AS \"최대_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "수급자지급현황",
+     "q": "대상자마다 몇 건인지",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"수급자번호\", COUNT(*) AS \"건수\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\";",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자마다'를 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "수급자지급현황",
+     "q": "한 사람당 평균 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지급금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"수급자번호\"), 0) AS \"1인당_지급금액\" FROM \"수급자지급현황\";",
+     "warnings": [],
+     "notes": [
+      "가정: '한 사람당'을 (합계 ÷ 서로 다른 수급자번호 수)로 계산(수급자번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "수급자지급현황",
+     "q": "읍면동별 1인당 평균 지급금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", SUM(\"지급금액\") * 1.0 / NULLIF(COUNT(DISTINCT \"수급자번호\"), 0) AS \"1인당_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 수급자번호 수)로 계산(수급자번호를 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "수급자지급현황",
+     "q": "3번 이상 지급한 대상자는 몇 명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"수급자번호\", COUNT(*) AS \"건수\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '대상자'를 수급자번호로 보고, 수급자번호마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "수급자지급현황",
+     "q": "개인별 지급금액 합계의 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT MIN(\"합계_지급금액\") AS \"합계의 최솟값\" FROM (SELECT \"수급자번호\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"수급자번호\");",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 수급자번호별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "수급자지급현황",
+     "q": "읍면동별 지급금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "수급자지급현황",
+     "q": "2025년 지급금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" WHERE \"지급일자\" >= '2025-01-01' AND \"지급일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "수급자지급현황",
+     "q": "2025년에 지급금액 얼마야",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" WHERE \"지급일자\" >= '2025-01-01' AND \"지급일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "수급자지급현황",
+     "q": "읍면동별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"수급자지급현황\" GROUP BY \"읍면동\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "수급자지급현황",
+     "q": "읍면동 중 지급금액 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "수급자지급현황",
+     "q": "읍면동과 급여종류별 지급금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"읍면동\", \"급여종류\", SUM(\"지급금액\") AS \"합계_지급금액\" FROM \"수급자지급현황\" GROUP BY \"읍면동\", \"급여종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "수급자지급현황",
+     "q": "지급금액이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"수급자지급현황\" WHERE (\"지급금액\" > (SELECT AVG(\"지급금액\") FROM \"수급자지급현황\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "수급자지급현황",
+     "q": "지급금액 최댓값인 건은 어느 읍면동",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최댓값인",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "민원접수처리",
+     "q": "민원인마다 처리일수 평균은?",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "민원접수처리",
+     "q": "민원인별 최소 처리일수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "민원접수처리",
+     "q": "사람별 민원 횟수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", COUNT(*) AS \"건수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "민원접수처리",
+     "q": "개인별 민원 건수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", COUNT(*) AS \"건수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 민원인ID별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "민원접수처리",
+     "q": "1인당 평균 처리일수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"처리일수\") * 1.0 / NULLIF(COUNT(DISTINCT \"민원인ID\"), 0) AS \"1인당_처리일수\" FROM \"민원접수처리\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 민원인ID 수)로 계산(민원인ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "민원접수처리",
+     "q": "처리일수 합계 상위 5명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원인ID\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원인ID\" ORDER BY 2 DESC LIMIT 5;",
+     "warnings": [],
+     "notes": [
+      "가정: '5명'을 민원인ID(으)로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "민원접수처리",
+     "q": "처리일수 합계 기준 상위 민원인 10명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "민원접수처리",
+     "q": "민원유형별 1인당 처리일수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") * 1.0 / NULLIF(COUNT(DISTINCT \"민원인ID\"), 0) AS \"1인당_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 민원인ID 수)로 계산(민원인ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "민원접수처리",
+     "q": "3번 이상 민원한 민원인는 몇 명",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "민원접수처리",
+     "q": "민원유형별 처리일수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "민원접수처리",
+     "q": "처리부서별 만족도 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"처리부서\", AVG(\"만족도\") AS \"평균_만족도\" FROM \"민원접수처리\" GROUP BY \"처리부서\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "민원접수처리",
+     "q": "월별 처리일수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"신청일자\", 1, 7) AS \"월\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "민원접수처리",
+     "q": "민원유형별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"민원접수처리\" GROUP BY \"민원유형\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "민원접수처리",
+     "q": "처리일수가 제일 많은 민원유형",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"민원유형\", SUM(\"처리일수\") AS \"합계_처리일수\" FROM \"민원접수처리\" GROUP BY \"민원유형\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "민원접수처리",
+     "q": "서로 다른 처리결과 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"처리결과\") AS \"처리결과 수(중복 제외)\" FROM \"민원접수처리\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "초과근무실적",
+     "q": "공무원마다 시간외근무시간 합계",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "초과근무실적",
+     "q": "공무원별 평균 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원별'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "초과근무실적",
+     "q": "공무원마다 시간외근무시간 평균은?",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'공무원마다'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "초과근무실적",
+     "q": "개인별 가장 큰 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "초과근무실적",
+     "q": "인당 시간외근무시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'인당'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "초과근무실적",
+     "q": "직급별 수당 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"직급\", AVG(\"수당\") AS \"평균_수당\" FROM \"초과근무실적\" GROUP BY \"직급\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "초과근무실적",
+     "q": "2025년의 시간외근무시간 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" WHERE \"근무일자\" >= '2025-01-01' AND \"근무일자\" < '2026-01-01';",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "초과근무실적",
+     "q": "월별 시간외근무시간 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"근무일자\", 1, 7) AS \"월\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "초과근무실적",
+     "q": "월별 시간외근무시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"근무일자\", 1, 7) AS \"월\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "초과근무실적",
+     "q": "2025년 대비 2026년 시간외근무시간 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"근무일자\" >= '2025-01-01' AND \"근무일자\" < '2026-01-01' THEN \"시간외근무시간\" END) AS \"2025년\", SUM(CASE WHEN \"근무일자\" >= '2026-01-01' AND \"근무일자\" < '2027-01-01' THEN \"시간외근무시간\" END) AS \"2026년\", SUM(CASE WHEN \"근무일자\" >= '2026-01-01' AND \"근무일자\" < '2027-01-01' THEN \"시간외근무시간\" END) - SUM(CASE WHEN \"근무일자\" >= '2025-01-01' AND \"근무일자\" < '2026-01-01' THEN \"시간외근무시간\" END) AS \"증감\" FROM \"초과근무실적\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-30만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "초과근무실적",
+     "q": "부서별 근무 비율",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"초과근무실적\" GROUP BY \"부서\";",
+     "warnings": [],
+     "notes": [
+      "가정: '비율'을 부서별 건수의 구성비(전체 대비)로 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "초과근무실적",
+     "q": "부서 중 시간외근무시간 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY \"부서\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "초과근무실적",
+     "q": "부서별 직급별 시간외근무시간 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"부서\", \"직급\", SUM(\"시간외근무시간\") AS \"합계_시간외근무시간\" FROM \"초과근무실적\" GROUP BY \"부서\", \"직급\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "초과근무실적",
+     "q": "시간외근무시간 5 이상 몇 건",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"초과근무실적\" WHERE \"시간외근무시간\" >= 5;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "초과근무실적",
+     "q": "시간외근무시간이 5를 넘는 건수",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"초과근무실적\";",
+     "warnings": [],
+     "notes": [
+      "'시간외근무시간' 대신 건수를 셉니다('건수'를 명시함)",
+      "가정: '넘는'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "초과근무실적",
+     "q": "서로 다른 근무유형 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"근무유형\") AS \"근무유형 수(중복 제외)\" FROM \"초과근무실적\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "초과근무실적",
+     "q": "시간외근무시간이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"초과근무실적\" WHERE (\"시간외근무시간\" > (SELECT AVG(\"시간외근무시간\") FROM \"초과근무실적\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "공공체육시설이용내역",
+     "q": "사람별 결제금액의 합",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\", \"회원명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "공공체육시설이용내역",
+     "q": "회원별 평균 결제금액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", AVG(\"결제금액\") AS \"평균_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "공공체육시설이용내역",
+     "q": "개인별 가장 큰 결제금액",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", MAX(\"결제금액\") AS \"최대_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\", \"회원명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '개인별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)",
+      "가정: '가장 큰 결제금액'을 묶음마다의 최댓값으로 해석"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "공공체육시설이용내역",
+     "q": "사람별 결제금액 최솟값",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"회원ID\", \"회원명\", MIN(\"결제금액\") AS \"최소_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원ID\", \"회원명\";",
+     "warnings": [],
+     "notes": [
+      "가정: '사람별'을 회원ID(회원명 함께 표시)별로 해석(사람을 나타내는 항목으로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "공공체육시설이용내역",
+     "q": "회원별 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "공공체육시설이용내역",
+     "q": "회원마다 몇 건인지",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"회원명\", COUNT(*) AS \"건수\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "공공체육시설이용내역",
+     "q": "회원별 결제금액 합계의 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT AVG(\"합계_결제금액\") AS \"합계의 평균\" FROM (SELECT \"회원명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"회원명\");",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "공공체육시설이용내역",
+     "q": "연령대별 평균 이용분",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"연령대\", AVG(\"이용분\") AS \"평균_이용분\" FROM \"공공체육시설이용내역\" GROUP BY \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G02 그룹 평균",
+     "table": "공공체육시설이용내역",
+     "q": "연령대별 이용분 평균",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"연령대\", AVG(\"이용분\") AS \"평균_이용분\" FROM \"공공체육시설이용내역\" GROUP BY \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G04 월별 추이",
+     "table": "공공체육시설이용내역",
+     "q": "월별 결제금액 합계 추이",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT substr(\"이용일\", 1, 7) AS \"월\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY 1 ORDER BY 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "공공체육시설이용내역",
+     "q": "2025년 대비 2026년 결제금액 합계 증감",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(CASE WHEN \"이용일\" >= '2025-01-01' AND \"이용일\" < '2026-01-01' THEN \"결제금액\" END) AS \"2025년\", SUM(CASE WHEN \"이용일\" >= '2026-01-01' AND \"이용일\" < '2027-01-01' THEN \"결제금액\" END) AS \"2026년\", SUM(CASE WHEN \"이용일\" >= '2026-01-01' AND \"이용일\" < '2027-01-01' THEN \"결제금액\" END) - SUM(CASE WHEN \"이용일\" >= '2025-01-01' AND \"이용일\" < '2026-01-01' THEN \"결제금액\" END) AS \"증감\" FROM \"공공체육시설이용내역\";",
+     "warnings": [
+      "2026년 기간 중 데이터는 2026-01-01 ~ 2026-11-29만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "공공체육시설이용내역",
+     "q": "시설명 중 결제금액 합계 1위",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "공공체육시설이용내역",
+     "q": "시설명별 연령대별 결제금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"시설명\", \"연령대\", SUM(\"결제금액\") AS \"합계_결제금액\" FROM \"공공체육시설이용내역\" GROUP BY \"시설명\", \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P01 사람별 합계",
+     "table": "교육훈련실적",
+     "q": "개인별 교육시간 합계 보여줘",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P02 사람별 평균",
+     "table": "교육훈련실적",
+     "q": "개인별 평균 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "교육훈련실적",
+     "q": "직원별 최소 교육시간",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "교육훈련실적",
+     "q": "직원별 건수",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P05 사람별 건수",
+     "table": "교육훈련실적",
+     "q": "직원마다 몇 건인지",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'직원마다'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "교육훈련실적",
+     "q": "과정분류별 직원 수",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", COUNT(*) AS \"건수\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P10 그룹별 인원 수",
+     "table": "교육훈련실적",
+     "q": "과정분류별 인원",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"과정분류\", COUNT(*) AS \"건수\" FROM \"교육훈련실적\" GROUP BY \"과정분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P12 사람별 합계의 요약(2단계)",
+     "table": "교육훈련실적",
+     "q": "개인별 교육시간 합계의 최솟값",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "'개인별'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "교육훈련실적",
+     "q": "2025년보다 2026년에 교육시간 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "교육훈련실적",
+     "q": "교육시간이 26을 넘는 건수",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"교육훈련실적\";",
+     "warnings": [],
+     "notes": [
+      "'교육시간' 대신 건수를 셉니다('건수'를 명시함)",
+      "가정: '넘는'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "G10 고유 항목 수",
+     "table": "교육훈련실적",
+     "q": "서로 다른 과정명 수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(DISTINCT \"과정명\") AS \"과정명 수(중복 제외)\" FROM \"교육훈련실적\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "교육훈련실적",
+     "q": "교육시간이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"교육훈련실적\" WHERE (\"교육시간\" > (SELECT AVG(\"교육시간\") FROM \"교육훈련실적\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "조달계약내역",
+     "q": "업체별 최대 계약금액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", MAX(\"계약금액\") AS \"최대_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P04 사람별 최소",
+     "table": "조달계약내역",
+     "q": "업체별 최소 계약금액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"업체명\", MIN(\"계약금액\") AS \"최소_계약금액\" FROM \"조달계약내역\" GROUP BY \"업체명\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "조달계약내역",
+     "q": "업체당 평균 계약금액",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT AVG(\"계약금액\") AS \"평균_계약금액\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "P07 1인당 평균",
+     "table": "조달계약내역",
+     "q": "업체당 계약금액",
+     "outcome": "wrong_confirmed",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\";",
+     "warnings": [],
+     "notes": [],
+     "o": "wrong_confirmed"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "조달계약내역",
+     "q": "계약방법별 계약금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G03 연도 한정 합계",
+     "table": "조달계약내역",
+     "q": "2025년의 계약금액 총액",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" WHERE \"계약일자\" >= '2025-01-01' AND \"계약일자\" < '2026-01-01';",
+     "warnings": [
+      "2025년 기간 중 데이터는 2025-01-05 ~ 2025-12-31만 있습니다. 기간 길이가 달라 합계·건수 비교가 왜곡될 수 있습니다."
+     ],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "조달계약내역",
+     "q": "2025년보다 2026년에 계약금액 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G07 최대 그룹",
+     "table": "조달계약내역",
+     "q": "계약금액 합계가 가장 큰 계약방법",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "조달계약내역",
+     "q": "계약방법과 계약종류별 계약금액 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"계약방법\", \"계약종류\", SUM(\"계약금액\") AS \"합계_계약금액\" FROM \"조달계약내역\" GROUP BY \"계약방법\", \"계약종류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "조달계약내역",
+     "q": "계약금액이 평균보다 큰 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"조달계약내역\" WHERE (\"계약금액\" > (SELECT AVG(\"계약금액\") FROM \"조달계약내역\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "조달계약내역",
+     "q": "계약금액이 가장 큰 건의 계약방법",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "한 건(행) 기준으로 가장 큰 행의 항목을 찾는 질문은 아직 지원하지 않습니다. '○○별 … 가장 많은 곳'(묶음 합계 기준)으로 물어보세요.",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G12 최댓값 행의 범주",
+     "table": "조달계약내역",
+     "q": "계약금액 최댓값인 건은 어느 계약방법",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최댓값인",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P03 사람별 최대",
+     "table": "도서관대출",
+     "q": "대출자별 대출권수 최고액",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 최고액",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "P08 상위 주체",
+     "table": "도서관대출",
+     "q": "대출권수가 가장 많은 대출자",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"대출자명\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"대출자명\" ORDER BY 2 DESC LIMIT 1;",
+     "warnings": [],
+     "notes": [
+      "가정: '대출권수'은 값이 작은 항목이지만 '많은/얼마'로 물어 합계로 계산(평균이 필요하면 '평균'을 붙이세요)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P09 그룹별 1인당",
+     "table": "도서관대출",
+     "q": "도서분류별 1인당 평균 대출권수",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", SUM(\"대출권수\") * 1.0 / NULLIF(COUNT(DISTINCT \"이용자ID\"), 0) AS \"1인당_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [
+      "가정: '1인당'을 (합계 ÷ 서로 다른 이용자ID 수)로 계산(이용자ID을(를) 사람 단위로 추정)"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "P11 N건 이상 주체 수",
+     "table": "도서관대출",
+     "q": "3번 이상 대출한 대출자는 몇 명",
+     "outcome": "correct",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"인원(3건 이상)\" FROM (SELECT \"이용자ID\", COUNT(*) AS \"건수\" FROM \"도서관대출\" GROUP BY \"이용자ID\" HAVING COUNT(*) >= 3);",
+     "warnings": [],
+     "notes": [
+      "가정: '대출자'를 이용자ID로 보고, 이용자ID마다 건수를 센 뒤 조건(>= 3)에 맞는 수를 계산"
+     ],
+     "o": "correct"
+    },
+    {
+     "cat": "G01 그룹 합계",
+     "table": "도서관대출",
+     "q": "도서분류별로 대출권수 합쳐줘",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 합쳐줘",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G05 연도 비교 증감",
+     "table": "도서관대출",
+     "q": "2025년보다 2026년에 대출권수 합계가 얼마나 늘었어",
+     "outcome": "refused",
+     "grade": "refused",
+     "engine": "규칙",
+     "reason": "해석하지 못한 단어: 늘었어",
+     "notes": [],
+     "o": "refused"
+    },
+    {
+     "cat": "G06 구성비",
+     "table": "도서관대출",
+     "q": "도서분류별 구성비",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", COUNT(*) * 1.0 / SUM(COUNT(*)) OVER () AS \"비중_건수\" FROM \"도서관대출\" GROUP BY \"도서분류\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G08 교차 집계",
+     "table": "도서관대출",
+     "q": "도서분류별 연령대별 대출권수 합계",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT \"도서분류\", \"연령대\", SUM(\"대출권수\") AS \"합계_대출권수\" FROM \"도서관대출\" GROUP BY \"도서분류\", \"연령대\";",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    },
+    {
+     "cat": "G09 조건 건수",
+     "table": "도서관대출",
+     "q": "대출권수가 6을 넘는 건수",
+     "outcome": "wrong_estimated",
+     "grade": "estimated",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"도서관대출\";",
+     "warnings": [],
+     "notes": [
+      "'대출권수' 대신 건수를 셉니다('건수'를 명시함)",
+      "가정: '넘는'의 뜻을 반영하지 못했을 수 있음"
+     ],
+     "o": "wrong_assumed"
+    },
+    {
+     "cat": "G11 평균 초과 건수",
+     "table": "도서관대출",
+     "q": "평균 대출권수보다 높은 건수",
+     "outcome": "correct",
+     "grade": "confirmed",
+     "engine": "규칙",
+     "sql": "SELECT COUNT(*) AS \"건수\" FROM \"도서관대출\" WHERE (\"대출권수\" > (SELECT AVG(\"대출권수\") FROM \"도서관대출\"));",
+     "warnings": [],
+     "notes": [],
+     "o": "correct"
+    }
+   ]
+  }
+ },
+ "types": {
+  "P01": {
+   "name": "사람별 합계",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 1,
+   "refused": 4
+  },
+  "P02": {
+   "name": "사람별 평균",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "P03": {
+   "name": "사람별 최대",
+   "n": 16,
+   "correct": 8,
+   "wrong_confirmed": 0,
+   "refused": 8
+  },
+  "P04": {
+   "name": "사람별 최소",
+   "n": 15,
+   "correct": 10,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "P05": {
+   "name": "사람별 건수",
+   "n": 16,
+   "correct": 12,
+   "wrong_confirmed": 0,
+   "refused": 4
+  },
+  "P06": {
+   "name": "인원(주체) 수",
+   "n": 16,
+   "correct": 10,
+   "wrong_confirmed": 0,
+   "refused": 6
+  },
+  "P08": {
+   "name": "상위 주체",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "P10": {
+   "name": "그룹별 인원 수",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 3,
+   "refused": 2
+  },
+  "P11": {
+   "name": "N건 이상 주체 수",
+   "n": 16,
+   "correct": 9,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "P12": {
+   "name": "사람별 합계의 요약(2단계)",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "P13": {
+   "name": "기간 한정 사람별 합계",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "G01": {
+   "name": "그룹 합계",
+   "n": 16,
+   "correct": 12,
+   "wrong_confirmed": 0,
+   "refused": 4
+  },
+  "G03": {
+   "name": "연도 한정 합계",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  },
+  "G04": {
+   "name": "월별 추이",
+   "n": 16,
+   "correct": 11,
+   "wrong_confirmed": 0,
+   "refused": 5
+  },
+  "G05": {
+   "name": "연도 비교 증감",
+   "n": 16,
+   "correct": 8,
+   "wrong_confirmed": 0,
+   "refused": 8
+  },
+  "G07": {
+   "name": "최대 그룹",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  },
+  "G08": {
+   "name": "교차 집계",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  },
+  "G09": {
+   "name": "조건 건수",
+   "n": 16,
+   "correct": 9,
+   "wrong_confirmed": 0,
+   "refused": 3
+  },
+  "G11": {
+   "name": "평균 초과 건수",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  },
+  "G12": {
+   "name": "최댓값 행의 범주",
+   "n": 8,
+   "correct": 0,
+   "wrong_confirmed": 0,
+   "refused": 8
+  },
+  "P07": {
+   "name": "1인당 평균",
+   "n": 16,
+   "correct": 10,
+   "wrong_confirmed": 2,
+   "refused": 4
+  },
+  "P09": {
+   "name": "그룹별 1인당",
+   "n": 16,
+   "correct": 10,
+   "wrong_confirmed": 1,
+   "refused": 5
+  },
+  "G02": {
+   "name": "그룹 평균",
+   "n": 16,
+   "correct": 13,
+   "wrong_confirmed": 0,
+   "refused": 3
+  },
+  "G06": {
+   "name": "구성비",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  },
+  "G10": {
+   "name": "고유 항목 수",
+   "n": 16,
+   "correct": 16,
+   "wrong_confirmed": 0,
+   "refused": 0
+  }
+ }
+}
