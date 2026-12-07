@@ -36,7 +36,7 @@
   // 모르는 '○○ 건수'의 ○○를 표의 행(1건)으로 볼 수 있는 일반 명사만 허용(그 밖은 조건일 수 있어 답변불가)
   const ENTITY_NOUN = /^(신청|신청건|건|민원|대출|점검|사업|시설|직원|사람|인원|가구|세대|교육|수강|주문|거래|판매|접수|기록|데이터|자료|내역|요청|이용|이용자|수급자|대상|대상자|과정|도서|책|권|사례|케이스|문의|상담|처리|신고|발급|계약|행사|프로그램)$/;
   const START_STATUS = /^(접수|신청|등록|신고)$/;   // 모든 건이 거치는 첫 단계: 보통은 '동작'이지 '현재 상태'가 아님
-  const AGG_WORDS = [['평균', 'AVG'], ['총액', 'SUM'], ['총계', 'SUM'], ['누계', 'SUM'], ['average', 'AVG'], ['합계', 'SUM'], ['총합', 'SUM'], ['총액', 'SUM'], ['최대', 'MAX'], ['최댓값', 'MAX'], ['최소', 'MIN'], ['최솟값', 'MIN']];
+  const AGG_WORDS = [['평균', 'AVG'], ['총액', 'SUM'], ['총계', 'SUM'], ['누계', 'SUM'], ['average', 'AVG'], ['합계', 'SUM'], ['총합', 'SUM'], ['총액', 'SUM'], ['최대값', 'MAX'], ['최대', 'MAX'], ['최댓값', 'MAX'], ['최소값', 'MIN'], ['최소', 'MIN'], ['최솟값', 'MIN']];
   const COUNT_CUES = /(건수|개수|횟수|인원|명수|몇\s*명|사람\s*수|수량\s*아닌|몇\s*건|몇\s*개|몇\s*명|카운트|count|얼마나\s*(들어|접수|발생|있)|들어왔|[가-힣]\s+수(\s|$|[?.])|^\s*수\b)/;
   const ASC_ADJ = /(적은|적게|낮은|낮게|작은|짧은|최저|최소|하위|bottom|꼴찌|적었|낮았)/i;
   const POLICY = [
@@ -45,8 +45,8 @@
     [/(원인|때문|왜\s|왜$|인과|영향을|영향\s*을|영향이)/, '원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.'],
     [/(야\s*(할까|하나|해|돼|될까|합니까|하는지|할지|하는가)|해야\s*(해|하|할|돼|되|합|하나|할까)|잡아야|정해야|어떻게\s*해야|추천해|제안해|판단해|결정해|좋을까|나을까)/, '판단·정책 결정은 데이터 조회로 답할 수 없습니다. 근거가 될 집계(예: 연도별 합계 추이)를 물어보세요.'],
     [/(내년|다음\s*(연도|해|달|분기)|향후|앞으로|미래)/, '아직 없는 미래 데이터는 조회할 수 없습니다.'],
-    [/(주소|연락처|전화\s*번호|휴대\s*폰|주민\s*(등록)?\s*번호|생년월일|계좌\s*번호|이메일)/, '개인정보(주소·연락처 등)는 조회 대상이 아닙니다. 건수·합계 같은 집계만 가능합니다.'],
-    [/(신청자|납부자|민원인|대상자|본인|개인|당사자).{0,12}(정보|이름|성명|내역|누구)|(?<![A-Za-z0-9])[A-Za-z]{0,3}\d{6,}(?![0-9])/, '특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.'],
+    [/(주소|연락처|전화\s*번호|휴대\s*폰|주민\s*(등록)?\s*번호(?!\s*(별|마다|기준))|생년월일|계좌\s*번호|이메일)/, '개인정보(주소·연락처 등)는 조회 대상이 아닙니다. 건수·합계 같은 집계만 가능합니다.'],
+    [/(신청자|납부자|민원인|대상자|본인|개인|당사자).{0,12}(정보|이름|성명|내역|누구)|(?<![A-Za-z0-9])[A-Za-z]{0,3}\d{6,}(?![0-9])(?!\s*(원|이상|이하|초과|미만|보다|넘|까지|부터|만원))/, '특정 개인의 기록 조회는 제공하지 않습니다. 집계 질문으로 바꿔 주세요.'],
   ];
   const PII_COL = /(성명|이름|주소|주민|생년월일|전화|연락처|휴대|차량번호|계좌|이메일|e-?mail|name$|address|phone|ssn)/i;
   const LIST_VERB = /(보여|목록|명단|리스트|조회|알려|뽑아|출력)/;
@@ -61,8 +61,16 @@
   const nextMonth = (y, m) => (m === 12 ? [y + 1, 1] : [y, m + 1]);
   const prevMonth = (y, m) => (m === 1 ? [y - 1, 12] : [y, m - 1]);
   const stripJosa = (w) => w.replace(/(으로는|에서는|이라는|으로|에서|에게|까지|부터|보다|처럼|이나|이랑|하고|이고|이며|이야|에는|랑|은|는|이|가|을|를|의|에|로|와|과|도|만|별|야|요)$/, '');
-  const isId = (name) => { const c = String(name).toLowerCase(); return ['id', 'no', 'seq'].includes(c) || /_id$|_no$|code|번호$|연번|순번|코드|우편/.test(c); };
+  const isId = (name) => { const c = String(name).toLowerCase(); return ['id', 'no', 'seq'].includes(c) || /_id$|_no$|code|번호$|연번|순번|코드|우편|^사번$|^학번$|[가-힣]id$/.test(c); };
   const PREDICATE = /^(나오|나온|나왔|나와|들어가|들어간|들어온|들어왔|들어오|받|들은|듣|하는|했|한|해|된|되|됐|걸려|걸리|걸린|걸렸|다른|다르|달라|많았|많아|많은|많이|많|적었|적은|적|높았|높은|높|낮았|낮은|낮|크|큰|작|쓴|썼|쓰는|있|없|알|얼마|언제|어디|어떻게|어떤|어땠|어느|누가|누구|무엇|뭐|몇|며칠|좀|다\s|같이|함께|각|모두|전부|그리고|또|및|보이|나타|정도|대략|대충|혹시|그럼|그러면|요즘|최근|현재|지금|기준)/;
+  // 사람(개인) 단위를 나타내는 항목 이름: 이름류·담당자류·개인 식별번호류(주민번호·고객ID·회원번호·사번·학번·환자번호 …)
+  const PERSON_COL = /(성명|이름|성함|담당자|담당|작성자|집행자|신청자|사용자|이용자|처리자|직원|사원|사번|주민|고객|회원|가입자|수급자|환자|학번|학생|민원인)|[가-힣]{2,}(자|인)(명|번호|ID|id)?(?<!(이자|투자|출자|융자|적자|흑자|숫자|문자|원자|증자|감자|확인|원인|요인|승인|법인|공인|용인|기인|시인|부인|입인|사업자|공급자)(명|번호|ID|id)?)$|^(full_?)?name$|(^|_)(person|employee|emp|staff|owner|assignee|user|customer|member|client|patient|applicant|ssn|resident)(_?(id|no|num|name|code))?$/i;
+  const eulK = (w) => { const k = w.charCodeAt(w.length - 1) - 0xac00; return k >= 0 && k < 11172 ? (k % 28 ? '을' : '를') : '을(를)'; };
+  const NOT_PERSON_COL = /(부서|기관|팀$|소속|지역|주소|연락처|전화|시설|사업|상품|제품|품목|도서|과목|업체|거래처|학교|수$|건수|인원|product|item|dept|department|region|address|phone)/i;   // '담당부서'·'시설이름'처럼 사람 항목이 아닌 것
+  const CATEGORY_LIKE = /(등급|유형|구분|분류|종류|그룹|계층|연령|나이|성별|직급|직위|tier|grade|type|level|class|segment|group|category|age|gender|sex)/i;   // 사람 하나하나가 아니라 무리를 나타내는 항목
+  const isPersonCol = (c) => c.role !== 'measure' && c.role !== 'date' && (c.residentId || (PERSON_COL.test(c.name) && !CATEGORY_LIKE.test(c.name) && !NOT_PERSON_COL.test(c.name)));
+  const SENSITIVE_ID = /(주민|resident|ssn|외국인\s*등록)/i;   // 결과 표에 그대로 보이면 안 되는 개인 식별번호 → 앞부분만 보이게 가린다
+  const PERSON_WORD = /^(사람|개인|인원|직원|사원|담당자|담당|직원들|사람들|사용자|이용자|작성자|집행자|신청자|처리자|구성원|인|명|누구|고객|고객들|회원|회원들|환자|학생|가입자|수급자|민원인|대상자|공무원|공무원들|교직원|임직원|근로자|공직자)$|^[가-힣]{1,5}(자|인)(들)?$(?<!(사업자|공급자|이자|투자|확인|원인|요인|승인|법인))/;
   const FORMAL_NOUN = /^(공무원|직원|직원들|인원|대상|대상자|사업들|시설들|보통|주로|대략|평소|봐줘|봐|정리|정리해|알려|횟수|종류별|비율|비중|퍼센트|우리|저희|우리시|당|본|해당|사람|사람들|분|분들|명|게|거|것|건|데|곳|쪽|곳들|것들|건들|경우|수치|숫자|결과|자료|현황|통계|내용|목록|리스트|명단|항목|부분|순|순서|순위|위|등|들|중|전체|합)$/;
   const SUFFIX = /(일자|일시|번호|기관|구분|유형|여부|결과|등급|명|액|일|수|비용|금액)$/;
 
@@ -79,7 +87,8 @@
       else c.role = 'dimension';
       c.defaultAgg = c.role === 'measure' && c.max != null && c.max <= 10 ? 'AVG' : 'SUM';
       c.isBool = c.role === 'dimension' && Array.isArray(c.values) && c.values.length <= 2 && c.values.length > 0 && c.values.every((v) => /^(Y|N|y|n|0|1|예|아니오|O|X|TRUE|FALSE|true|false)$/.test(String(v)));
-      c.pii = PII_COL.test(c.name);
+      c.residentId = typeof c.sample === 'string' && /^\d{6}-?[1-8](\d{6}|\*{6})$/.test(c.sample.trim());   // 값 모양이 주민등록번호
+      c.pii = PII_COL.test(c.name) || c.residentId;
       const stem = c.name.replace(SUFFIX, '');
       c.stems = [...new Set([c.name, stem, stem.length >= 4 ? stem.slice(-2) : ''].filter((s) => s.length >= 2 && /[가-힣]/.test(s)))];
     }
@@ -119,6 +128,13 @@
       for (const w of [...(lex.tableNouns?.[T.table] || []), ...(extra.entities || [])]) add(w, 'entity', T.table, 5, 'lexicon');
       for (const c of T.columns) add(c.name, 'col', c, 30);
       for (const c of T.columns) for (const s of c.stems) if (s !== c.name) add(s, 'col', c, c.role === 'id' ? 1 : 14);
+      // 항목 이름의 앞·뒤 일부(3글자 이상, 이름의 절반 이상)로 부른 경우: '집행금액' → '실제집행금액'. 같은 조각을 가진 항목이 둘 이상이면 연결하지 않는다
+      {
+        const parts = new Map();
+        for (const c of T.columns) { const n = c.name; if (n.length < 4 || !/[가-힣]/.test(n)) continue;
+          for (let k = 3; k < n.length; k++) if (k * 2 >= n.length) for (const p of [n.slice(0, k), n.slice(n.length - k)]) if (/^[가-힣]+$/.test(p)) { if (!parts.has(p)) parts.set(p, new Set()); parts.get(p).add(c); } }
+        for (const [p, set] of parts) if (set.size === 1 && !T.columns.some((c) => c.name === p)) { const c = [...set][0]; if (c.role !== 'id') add(p, 'col', c, 15); }
+      }
       for (const [w, keys] of Object.entries(BASE_SYNONYMS)) {
         const hits = T.columns.filter((c) => c.role !== 'id' && keys.some((k) => c.name.toLowerCase().includes(k.toLowerCase())));
         if (hits.length) { hits.sort((a, b) => (a.role === 'measure' ? 0 : 1) - (b.role === 'measure' ? 0 : 1) || a.name.length - b.name.length); add(w, 'col', hits[0], 13); }
@@ -214,7 +230,7 @@
     _grammar(text, T, tags) {
       const g = [], add = (start, end, kind, payload) => g.push({ start, end, kind, payload, src: 'rule' });
       let m;
-      const num = /(\d+(?:\.\d+)?)\s*(억|천만|백만|만|천)?\s*(원|개|건|점|명|시간|일|권|회|세|kg|톤|㎡|m)?\s*(이상|이하|초과|미만|넘는|넘은|보다\s*큰|보다\s*작은|보다\s*많은|보다\s*적은)인?/g;
+      const num = /(\d+(?:\.\d+)?)\s*(억|천만|백만|만|천)?\s*(원|개|건|점|명|시간|일|권|회|세|kg|톤|㎡|m)?\s*(이상|이하|초과|미만|넘는|넘은|(?:을|를)\s*넘는|(?:을|를)\s*넘은|(?:을|를)\s*초과하는|보다\s*큰|보다\s*작은|보다\s*많은|보다\s*적은)인?/g;
       while ((m = num.exec(text))) {
         const unit = { 억: 1e8, 천만: 1e7, 백만: 1e6, 만: 1e4, 천: 1e3 }[m[2]] || 1;
         const op = /이상/.test(m[4]) ? '>=' : /이하/.test(m[4]) ? '<=' : /(초과|넘|큰|많)/.test(m[4]) ? '>' : '<';
@@ -693,6 +709,34 @@
       for (const t of tags.filter((t) => t.kind === 'cmpfilter')) ir.filters.push({ col: t.payload.col, op: 'CMP', cmp: t.payload.cmp, value: t.payload.value });
       const havingTag = tags.find((t) => t.kind === 'having');
       for (const t of tags.filter((t) => t.kind === 'isnull')) ir.filters.push({ expr: `${q(t.payload.col.name)} IS NULL`, label: `${t.payload.col.name} 비어 있음` });
+      // 사람 단위 항목 후보: 이름이 사람을 나타내고(PERSON_COL) 값이 둘 이상인 범주/식별 항목. '고객별'처럼 말이 구체적이면 그 말이 든 항목만
+      const personCols = (w) => {
+        const all = T.columns.filter((c) => c.role !== 'measure' && c.role !== 'date' && (c.residentId || (PERSON_COL.test(c.name) && !CATEGORY_LIKE.test(c.name) && !NOT_PERSON_COL.test(c.name))) && !ir.filters.some((f) => f.col === c.name) && !(c.distinct != null && c.distinct <= 1));
+        const key = String(w || '').replace(/들$/, '');
+        let res = all;
+        if (/(상대자|상대방|업체|거래처|공급자|사업자)$/.test(key)) {   // 사람 대신 업체 단위: 업체코드·상호 등
+          res = T.columns.filter((c) => c.role !== 'measure' && c.role !== 'date' && /(업체|거래처|상호|계약상대|공급자|사업자)(코드|번호|ID|id|명)?$/.test(c.name) && !(c.distinct != null && c.distinct <= 1));
+        }
+        else if (key && !/^(사람|개인|인원|구성원|인|명|누구|누가|\d+\s*명)$/.test(key)) { const sp = all.filter((c) => c.name.includes(key)); if (sp.length) res = sp; else if (/^(고객|회원|환자|학생|가입자|수급자|민원인)$/.test(key)) res = []; }
+        // 같은 사람을 가리키는 번호+이름 한 쌍(직원번호·이름, 고객ID·민원인명)이면 번호로 묶고 이름은 함께 보여준다(동명이인 구분)
+        if (res.length === 2) {
+          const idc = res.find((c) => c.role === 'id' || /(번호|ID|Id|id|코드|사번|_no|no)$/.test(c.name)), nmc = res.find((c) => c !== idc && /(이름|성명|성함|명|상호)$|name$/i.test(c.name));
+          if (idc && nmc && (nmc.distinct == null || idc.distinct == null || nmc.distinct <= idc.distinct)) { const r = [idc]; r.nameCol = nmc.name; return r; }
+        }
+        return res;
+      };
+      const pushPerson = (pc) => { if (!ir.groupBy.includes(pc[0].name)) ir.groupBy.push(pc[0].name); if (pc.nameCol && !ir.groupBy.includes(pc.nameCol)) ir.groupBy.push(pc.nameCol); };
+      // "3번 이상 집행한 집행자는 몇 명": 사람마다 건수를 센 뒤 조건에 맞는 사람 수(2단계)
+      let countHaving = null;
+      { const mh = text.match(/(\d+)\s*(번|회|건)\s*(이상|넘게|초과|이하|미만)/);
+        const pcue = text.match(/(사람|직원|사원|공무원|교직원|임직원|고객|회원|환자|학생|업체|[가-힣]{1,5}자)\s*(는|은|이|가|의)?\s*(모두|총|전체)?\s*(수|몇\s*명|몇\s*곳|인원)(?=$|[\s?.!]|는|은|가|이)/);
+        if (mh && pcue) {
+          const pc = personCols(pcue[1]);
+          if (pc.length !== 1) return { ok: false, kind: 'unknown', table: tname, unknown: [pcue[1]], reason: pc.length ? `'${pcue[1]}'를 어느 항목으로 셀지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}).` : `'${pcue[1]}'를 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다.` };
+          countHaving = { col: pc[0].name, op: { 이상: '>=', 넘게: '>', 초과: '>', 이하: '<=', 미만: '<' }[mh[3]], n: +mh[1], word: pcue[1], w: mh[3] };
+          for (let i = tags.length - 1; i >= 0; i--) if (tags[i].kind === 'num' && tags[i].start < mh.index + mh[0].length && tags[i].end > mh.index) tags.splice(i, 1);
+          tags.push({ start: mh.index, end: mh.index + mh[0].length, kind: 'consumed', src: 'rule' }, { start: pcue.index, end: pcue.index + pcue[0].length, kind: 'consumed', src: 'rule' });
+        } }
       // (2) 숫자 조건 → 바로 앞 측정 컬럼
       const consumed = new Set();
       for (const g of tags.filter((t) => t.kind === 'num')) {
@@ -735,6 +779,15 @@
       for (const p of periods) if (p.yearAssumed && !/\d{4}\s*년/.test(text.slice(Math.max(0, p.at - 12), p.at + p.len)) && !/\d{4}\s*년/.test(text)) { ir.assumptions.push(`연도를 말하지 않아 ${p.yearAssumed}년으로 해석`); break; }
 
       // (5) 묶음
+      // 사람을 뜻하는 말이 사람 단위가 아닌 항목에 붙은 경우는 연결하지 않는다:
+      //  '고객' → customer_tier(등급), '사업자' → 세부사업명('사업'만 맞음). 그대로 두면 엉뚱한 항목으로 묶은 답을 확정으로 낸다
+      for (let i = tags.length - 1; i >= 0; i--) {
+        const t = tags[i]; if (t.kind !== 'col') continue;
+        const w = text.slice(t.start, t.end), nx = text.slice(t.end, t.end + 2);
+        const catLike = CATEGORY_LIKE.test(t.payload.name) && !CATEGORY_LIKE.test(w);
+        const asUnit = /^\s*자?\s*(별|마다)/.test(text.slice(t.end, t.end + 4)) || /(가장|제일|최다|1위|상위|하위)/.test(text.slice(0, t.start));   // 묶는 단위·순위 대상으로 쓰인 경우만
+        if (asUnit && ((PERSON_WORD.test(w.replace(/들$/, '')) && catLike) || (/^자(?=$|[\s별마의이가은는을를와과에도만,?.!])/.test(nx) && !t.payload.name.includes(w + '자')))) tags.splice(i, 1);
+      }
       const colTags = tags.filter((t) => t.kind === 'col');
       const grain = /월별/.test(text) ? 'm' : /(연도별|년도별|연별|해마다)/.test(text) ? 'y' : /분기별/.test(text) ? 'q' : /(일별|날짜별|일자별)/.test(text) ? 'd' : null;
       for (const t of colTags) if (/^\s*(별|마다|기준|단위)/.test(after(t))) {
@@ -742,7 +795,7 @@
         if (!ir.groupBy.includes(t.payload.name)) ir.groupBy.push(t.payload.name);
       }
       // "직급별 성별 인원": 'OO별' 바로 뒤에 붙은 범주 항목도 묶음으로 본다(이름이 '별'로 끝나는 항목 포함)
-      for (const t of colTags) if (t.payload.role === 'dimension' && !ir.groupBy.includes(t.payload.name) && !filteredCols.has(t.payload.name) && text.slice(t.start, t.end) === t.payload.name && /^\s*(인원|건수|명수|수|개수)?\s*$/.test(after(t, 5).split(/[?.!]/)[0]) && /(별|마다)\s*$/.test(text.slice(0, t.start)) && colTags.some((u) => u.end <= t.start && ir.groupBy.includes(u.payload.name)))
+      for (const t of colTags) if (t.payload.role === 'dimension' && !isPersonCol(t.payload) && !ir.groupBy.includes(t.payload.name) && !filteredCols.has(t.payload.name) && text.slice(t.start, t.end) === t.payload.name && /^\s*(인원|건수|명수|수|개수)?\s*$/.test(after(t, 5).split(/[?.!]/)[0]) && /(별|마다)\s*$/.test(text.slice(0, t.start)) && colTags.some((u) => u.end <= t.start && ir.groupBy.includes(u.payload.name)))
         ir.groupBy.push(t.payload.name);
       const grainExpr = (g, d) => (g === 'y' ? `substr(${q(d)}, 1, 4)` : g === 'm' ? `substr(${q(d)}, 1, 7)` : g === 'd' ? `substr(${q(d)}, 1, 10)` : `substr(${q(d)}, 1, 4) || '-Q' || ((CAST(substr(${q(d)}, 6, 2) AS INTEGER) + 2) / 3)`);
       if (grain && !(grain === 'y' && yearCol && ir.groupBy.includes(yearCol.name))) {
@@ -753,6 +806,47 @@
         ir.groupBy.unshift({ expr: grainExpr('m', dateCol), alias: '월', grain: 'm' }); ir.intent = 'trend';
       }
 
+      // "1인당 평균 집행금액": 합계 ÷ 사람 수(서로 다른 사람 항목 값의 수)
+      let perPerson = null; const consumedPerson = new Set();
+      { const pm = text.match(/(1\s*인당|일인당|인당|1\s*명당|한\s*(사람|명)\s*당|1\s*사람당|고객\s*1\s*(인|명)당|회원\s*1\s*(인|명)당|(업체|거래처|계약상대자|상대자)\s*(1\s*곳\s*)?당)/);
+        if (pm) {
+          const before = tags.find((t) => t.kind === 'col' && t.payload.role !== 'measure' && t.payload.role !== 'date' && t.end <= pm.index && t.end >= pm.index - 1);   // "담당자 1인당"
+          const pc = before ? [before.payload] : personCols(/고객/.test(pm[0]) ? '고객' : /회원/.test(pm[0]) ? '회원' : /(업체|거래처|상대자)/.test(pm[0]) ? '업체' : '');
+          if (before) { tags.push({ start: before.start, end: before.end, kind: 'consumed', src: 'rule' }); consumedPerson.add(before.payload.name); }
+          if (pc.length !== 1) return { ok: false, kind: 'unknown', table: tname, unknown: [pm[0]], reason: pc.length ? `'${pm[0]}'의 사람을 어느 항목으로 셀지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}). 예: "${pc[0].name} 1인당 …"` : `'${pm[0]}'을 계산할 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.` };
+          perPerson = { col: pc[0].name, word: pm[0] }; tags.push({ start: pm.index, end: pm.index + pm[0].length, kind: 'consumed', src: 'rule' });
+        } }
+
+      // (5a) 'OO별'·'OO마다'·'각 OO의' 안전장치: 묶을 항목을 찾지 못한 'OO별'이 남으면 확정으로 답하지 않는다(무시하고 전체 합계를 내는 오답 방지)
+      {
+        const GRAIN = /^(월|연도|년도|연|분기|일|날짜|일자|해|매월|매년|각|기간)$/;
+        const NOT_GROUP = /^(개|특|구|차|식|판|분|작|이|성|유|각각|따로|별)$/;   // 개별·특별·구별·차별 … ('성별'은 항목이 있으면 위에서 처리)
+        const found = []; let mb;
+        const rxB = /([가-힣A-Za-z0-9_]+?)(별|마다)(?=$|[\s,?.!]|로|의|에|은|는|이|가|을|를|과|와)/g;
+        while ((mb = rxB.exec(text))) found.push({ X: mb[1], xs: mb.index, suf: mb[2], loose: false });
+        const rxE = /(?:^|\s)각\s+([가-힣A-Za-z0-9_]+?)(의|마다|별|에\s*대해|에서)?(?=$|[\s,?.!])/g;   // "각 집행자의 지출금액 합계"
+        while ((mb = rxE.exec(text))) if (!found.some((f) => f.X === mb[1])) found.push({ X: mb[1], xs: mb.index + mb[0].indexOf(mb[1], mb[0].indexOf('각') + 1), suf: mb[2] || '', loose: true });
+        for (const { X, xs, suf, loose } of found) {
+          const xe = xs + X.length, W = (loose ? '각 ' : '') + X + suf;
+          if (GRAIN.test(X) || NOT_GROUP.test(X)) continue;
+          const tg = tags.find((t) => t.kind === 'col' && t.end === xe && t.start >= xs - 1);
+          if (tg && (ir.groupBy.includes(tg.payload.name) || tg.payload.role === 'date')) {
+            if (tg.payload.role === 'date' && !ir.groupBy.includes(tg.payload.name) && !ir.groupBy.some((g) => typeof g !== 'string')) ir.groupBy.push(tg.payload.name);
+            continue;
+          }
+          if (loose && tg && tg.payload.role === 'dimension' && !filteredCols.has(tg.payload.name)) { ir.groupBy.push(tg.payload.name); continue; }
+          if (!loose && tags.some((t) => t.start <= xs && t.end >= xe + 1)) continue;   // '성별'처럼 '별'까지 항목 이름인 경우
+          if (PERSON_WORD.test(X)) {
+            const pc = personCols(X);
+            if (pc.length === 1) { pushPerson(pc); ir.assumptions.push(`'${W}'${eulK(W)} ${pc[0].name}${pc.nameCol ? `(${pc.nameCol} 함께 표시)` : ''}별로 해석(사람을 나타내는 항목으로 추정)`); tags.push({ start: xs, end: xe + suf.length, kind: 'consumed', src: 'rule' }); continue; }
+            const grp = T.columns.filter((c) => CATEGORY_LIKE.test(c.name) && PERSON_COL.test(c.name));
+            return { ok: false, kind: 'unknown', table: tname, unknown: [W], reason: pc.length ? `'${W}'${eulK(W)} 어느 항목으로 묶을지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}). 항목 이름으로 물어보세요. 예: "${pc[0].name}별 …"` : `'${W}'로 묶을 사람 항목(이름·주민번호·고객ID·담당자 등)을 이 표에서 찾지 못했습니다.` + (grp.length ? ` ${grp.map((c) => c.name).join(', ')}은(는) 사람 한 명이 아니라 무리(등급·유형)를 나타내는 항목이라 쓰지 않았습니다. 그 기준이면 항목 이름으로 물어보세요.` : '') };
+          }
+          if (loose) continue;   // '각 항목'처럼 느슨한 말은 남은 단어 검사에 맡긴다
+          return { ok: false, kind: 'unknown', table: tname, unknown: [W], reason: `'${W}'로 묶을 항목을 이 표에서 찾지 못했습니다. 항목 목록에 있는 이름으로 물어보세요.` };
+        }
+      }
+
       // (5b) 교차표: "A와 B 교차표" → 두 범주로 묶은 건수
       const crossW = text.match(/(교차\s*(표|집계)|크로스\s*탭)/);
       if (crossW) {
@@ -761,7 +855,7 @@
       }
 
       // (6) 측정값
-      const aggTag = AGG_WORDS.find(([w]) => text.includes(w));
+      const aggTag = AGG_WORDS.find(([w]) => text.includes(w)) || (/(^|\s|의\s*)합(?=$|[\s?.!]|은|이|을|도|계산)/.test(text) ? ['합', 'SUM'] : /최고액/.test(text) ? ['최고액', 'MAX'] : /최저액/.test(text) ? ['최저액', 'MIN'] : null);
       for (const t of colTags) if (t.payload.role === 'measure' && text.slice(t.start, t.end) !== t.payload.name && /^(된|한|됐|난)\s/.test(after(t, 3)) && t.payload.min != null && t.payload.min >= 0) {
         ir.filters.push({ col: t.payload.name, op: 'CMP', cmp: '>', value: 0 }); consumed.add(t);
         ir.assumptions.push(`'${text.slice(t.start, t.end)}${after(t, 1)}'을 ${t.payload.name} > 0 조건으로 해석`);
@@ -769,7 +863,9 @@
       const measureTags = colTags.filter((t) => t.payload.role === 'measure' && !consumed.has(t) && !(t.payload.isBool));
       for (const t of measureTags) {
         const c = t.payload; if (ir.measures.some((m) => m.col === c.name)) continue;
-        ir.measures.push({ col: c.name, agg: aggTag ? aggTag[1] : c.defaultAgg });
+        const qtyCue = !aggTag && c.defaultAgg === 'AVG' && /(많은|많이|적은|적게|얼마|총)/.test(text) && !/(높은|낮은|높게|낮게)/.test(text);
+        ir.measures.push({ col: c.name, agg: aggTag ? aggTag[1] : qtyCue ? 'SUM' : c.defaultAgg });
+        if (qtyCue) ir.assumptions.push(`'${c.name}'은 값이 작은 항목이지만 '많은/얼마'로 물어 합계로 계산(평균이 필요하면 '평균'을 붙이세요)`);
       }
       if (!ir.measures.length && aggTag) {
         // "지급 총액": '지급'이 값이자 금액 컬럼(지급액)의 앞말이면, 집계어와 함께 쓰인 경우 금액으로 본다
@@ -797,6 +893,94 @@
         ir.notes.push(`'${ir.measures.map((m) => m.col).join(', ')}' 대신 건수를 셉니다('건수'를 명시함)`);
         ir.measures = [{ count: true }];
       }
+      // "집행자별 지출금액 합계 중 가장 큰 값" / "개인별 지출금액 합계의 최솟값": 묶음별로 계산한 값들의 요약(2단계)
+      { const m2 = ir.groupBy.length && ir.measures.length === 1 && text.match(/(합계|총액|합|평균|건수)\s*(의|중|중에서|가운데|들\s*중)?\s*(최솟값|최소값|최소|최댓값|최대값|최대|평균|(가장|제일)\s*(큰|작은|많은|적은|높은|낮은)\s*(값|것|금액)?)(?=$|[\s?.!]|은|는|이|가|을|를)/);
+        if (m2) {
+          const inner = { 합계: 'SUM', 총액: 'SUM', 합: 'SUM', 평균: 'AVG', 건수: 'COUNT' }[m2[1]];
+          const ow = m2[3], outer = /(최솟|최소|작은|적은|낮은)/.test(ow) ? 'MIN' : /(최댓|최대|큰|많은|높은)/.test(ow) ? 'MAX' : 'AVG';
+          const m0 = ir.measures[0];
+          if (inner === 'COUNT') ir.measures = [{ count: true }]; else if (m0.col) ir.measures = [{ col: m0.col, agg: inner }];
+          if (inner === 'COUNT' || m0.col) {
+            ir.outer = { agg: outer, label: `${m2[1]}의 ${{ MIN: '최솟값', MAX: '최댓값', AVG: '평균' }[outer]}` };
+            tags.push({ start: m2.index, end: m2.index + m2[0].length, kind: 'consumed', src: 'rule' });
+          }
+        } }
+      // "평균, 최대, 최소 집행금액": 집계어가 여럿이면 금액 하나에 대해 각각 계산
+      let multiAgg = false;
+      { const AW = [['평균', 'AVG'], ['합계', 'SUM'], ['총액', 'SUM'], ['총합', 'SUM'], ['최댓값', 'MAX'], ['최대값', 'MAX'], ['최대', 'MAX'], ['최고액', 'MAX'], ['최고', 'MAX'], ['최저액', 'MIN'], ['최솟값', 'MIN'], ['최소값', 'MIN'], ['최소', 'MIN'], ['최저', 'MIN']];
+        const seen = []; const rx = /(평균|합계|총액|총합|최댓값|최대값|최대|최고액|최고|최솟값|최소값|최소|최저액|최저)/g; let ma;
+        while ((ma = rx.exec(text))) { const a = AW.find(([w]) => w === ma[1])[1]; if (!seen.includes(a)) seen.push(a); }
+        const cols = [...new Set(ir.measures.filter((m) => m.col && !m.raw).map((m) => m.col))];
+        if (!ir.outer && seen.length >= 2 && cols.length === 1 && ir.measures.every((m) => m.col) && !/(가장|제일|상위|하위|순위|1위)/.test(text)) { ir.measures = seen.map((a) => ({ col: cols[0], agg: a })); multiAgg = true; }
+      }
+      if (perPerson) {
+        const pq = q(perPerson.col), pre = /(업체|거래처|상대자)/.test(perPerson.word) ? '업체당' : '1인당';
+        ir.measures = ir.measures.map((m) => (m.count ? { raw: true, expr: `COUNT(*) * 1.0 / NULLIF(COUNT(DISTINCT ${pq}), 0)`, label: `${pre}_건수` } : m.raw ? m : { raw: true, expr: `SUM(${q(m.col)}) * 1.0 / NULLIF(COUNT(DISTINCT ${pq}), 0)`, label: `${pre}_${m.col}`, col: m.col }));
+        ir.assumptions.push(`'${perPerson.word}'을 (합계 ÷ 서로 다른 ${perPerson.col} 수)로 계산(${perPerson.col}${eulK(perPerson.col)} 사람 단위로 추정)`);
+      }
+      // 사람 수·서로 다른 값의 수: "부서별 집행자 수", "직원 수", "읍면동별 몇 명", "중복 없는 이용자 수", "서로 다른 사업명 수", "프로그램명 개수"
+      if (!ir.outer && !perPerson && !countHaving && ir.measures.length === 1 && ir.measures[0].count && ir.intent === 'aggregate') {
+        const inCol = (i) => tags.some((t) => t.kind === 'col' && t.start <= i && t.end > i);
+        const dW = text.match(/(서로\s*다른|중복\s*(없는|없이|제외(한|하고)?)|고유(한)?)\s*/), kW = text.match(/(종류(는|가)?\s*(몇\s*(개|가지)|수|개수))|(\s*고유\s*(개수|수))/);
+        // (가) 항목 이름 + 개수/종류: 그 항목의 서로 다른 값 수
+        const tgD = tags.filter((t) => t.kind === 'col' && t.payload.role !== 'measure' && !ir.groupBy.includes(t.payload.name) && !ir.filters.some((f) => f.col === t.payload.name)).find((t) => {
+          const aft = text.slice(t.end, t.end + 14), bef = text.slice(Math.max(0, t.start - 10), t.start);
+          return /^\s*(의\s*)?(종류(는|가)?\s*(몇\s*(개|가지)|수|개수)|고유\s*(개수|수)|(개수|수)(?=$|[\s?.!]|는|은|가|이|를|만)|가짓수)/.test(aft) && (dW || /^\s*(의\s*)?(종류|고유)/.test(aft) || /(개수|가짓수)/.test(aft.slice(0, 6)) || /(서로\s*다른|중복\s*(없는|없이|제외))\s*$/.test(bef));
+        });
+        const pcue = text.match(/(인원|명수|몇\s*명|사람\s*수|(사람|직원|사원|공무원|교직원|임직원|고객|회원|환자|학생|업체|[가-힣]{1,5}자)\s*(는|은|이|가)?\s*(모두|총|전체)?\s*(수|몇\s*명)(?=$|[\s?.!]|는|은|가|이|를))/);
+        if (tgD && !PERSON_WORD.test(text.slice(tgD.start, tgD.end))) {
+          const c = tgD.payload; ir.measures = [{ raw: true, expr: `COUNT(DISTINCT ${q(c.name)})`, label: `${c.name} 수(중복 제외)` }];
+          if (!dW && !/(종류|고유|가짓수)/.test(text)) ir.assumptions.push(`'${c.name} 개수'를 ${c.name}의 서로 다른 값 수로 계산(행 수가 아님)`);
+          if (dW) tags.push({ start: dW.index, end: dW.index + dW[0].length, kind: 'consumed', src: 'rule' });
+          if (kW) tags.push({ start: kW.index, end: kW.index + kW[0].length, kind: 'consumed', src: 'rule' });
+        } else if (pcue && !tags.some((t) => t.kind === 'col' && t.start <= pcue.index && t.end > pcue.index && t.payload.role === 'measure')) {   // '급식인원'처럼 측정 항목 이름 속 '인원'은 제외
+          const word = pcue[2] || '';
+          const own = tags.find((t) => t.kind === 'col' && t.start <= pcue.index && t.end > pcue.index && isPersonCol(t.payload));   // "집행자 수": 집행자 항목 자체
+          const pc = own ? [own.payload] : personCols(word);
+          if (pc.length === 1) {
+            ir.measures = [{ raw: true, expr: `COUNT(DISTINCT ${q(pc[0].name)})`, label: '인원(중복 제외)' }];
+            ir.assumptions.push(`'${pcue[0].trim()}'을(를) 서로 다른 ${pc[0].name} 수로 계산(같은 사람의 여러 건은 한 명)`);
+            tags.push({ start: pcue.index, end: pcue.index + pcue[0].length, kind: 'consumed', src: 'rule' });
+            if (dW) tags.push({ start: dW.index, end: dW.index + dW[0].length, kind: 'consumed', src: 'rule' });
+          } else if (pc.length > 1) return { ok: false, kind: 'unknown', table: tname, unknown: [pcue[0].trim()], reason: `'${pcue[0].trim()}'을(를) 어느 항목으로 셀지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}).` };
+          else if (dW) return { ok: false, kind: 'unknown', table: tname, unknown: [pcue[0].trim()], reason: `'${pcue[0].trim()}'을(를) 중복 없이 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다. 행(건) 수를 원하면 '건수'로 물어보세요.` };
+          else if (word && word.length >= 3 && PERSON_WORD.test(word)) { ir.assumptions.push(`사람을 구분할 항목(이름·번호·ID)이 없어 '${pcue[0].trim()}'을(를) 건수(한 행 = 한 명)로 계산`); tags.push({ start: pcue.index, end: pcue.index + pcue[0].length, kind: 'consumed', src: 'rule' }); }
+        } else if (dW) return { ok: false, kind: 'unknown', table: tname, unknown: [dW[0].trim()], reason: `'${dW[0].trim()}' 뒤에 셀 항목을 찾지 못했습니다. 예: "서로 다른 사업명 수"` };
+        else if (/(몇\s*곳|곳\s*수|업체\s*수)/.test(text)) {   // "계약방법별 몇 곳": 업체 식별 항목이 있으면 서로 다른 업체 수
+          const ec = T.columns.filter((c) => c.role !== 'measure' && /(업체|거래처|상호|사업자|계약상대)(코드|번호|ID|id)$/.test(c.name) && !ir.groupBy.includes(c.name));
+          if (ec.length === 1) { ir.measures = [{ raw: true, expr: `COUNT(DISTINCT ${q(ec[0].name)})`, label: '업체 수(중복 제외)' }]; ir.assumptions.push(`'몇 곳'을 서로 다른 ${ec[0].name} 수로 계산(같은 업체의 여러 건은 한 곳)`); }
+        }
+      }
+      if (countHaving) {
+        ir.measures = [{ count: true }]; if (!ir.groupBy.includes(countHaving.col)) ir.groupBy.push(countHaving.col);
+        ir.having = { expr: 'COUNT(*)', op: countHaving.op, value: countHaving.n, label: `건수 ${countHaving.op} ${countHaving.n}` };
+        ir.outer = { agg: 'COUNT', label: `${/(업체|거래처|상대자)/.test(countHaving.word) ? '업체 수' : '인원'}(${countHaving.n}건 ${countHaving.w})` };
+        ir.assumptions.push(`'${countHaving.word}'를 ${countHaving.col}로 보고, ${countHaving.col}마다 건수를 센 뒤 조건(${countHaving.op} ${countHaving.n})에 맞는 수를 계산`);
+      }
+
+      // "부서와 비목별 합계": 'A와 B별'은 A·B 둘 다로 묶는다
+      for (const t of colTags) if (t.payload.role === 'dimension' && !ir.groupBy.includes(t.payload.name) && !filteredCols.has(t.payload.name)) {
+        const m = text.slice(t.end).match(/^\s*(와|과|및|,|랑|이랑|하고)\s*/);
+        const nx = m && colTags.find((u) => u.start === t.end + m[0].length && ir.groupBy.includes(u.payload.name) && /^\s*(별|마다)/.test(text.slice(u.end)));
+        if (nx) ir.groupBy.splice(ir.groupBy.indexOf(nx.payload.name), 0, t.payload.name);
+      }
+      // "부서별 집행 비율": 묶음별 건수의 구성비(🟡)
+      if (ir.groupBy.length && /(비율|비중|구성비|점유율)/.test(text) && !tags.some((t) => t.kind === 'share') && ir.measures.every((m) => m.count) && !havingTag) {
+        for (const m of ir.measures) m.share = true; ir.assumptions.push(`'비율'을 ${ir.groupBy.map((g) => (typeof g === 'string' ? g : g.alias)).join('·')}별 건수의 구성비(전체 대비)로 계산`);
+      }
+      // "지출금액이 평균보다 큰 건수": 전체 평균과 비교한 조건
+      { const ma = text.match(/평균\s*([가-힣A-Za-z0-9_]+?\s*)?(보다|이상|초과|넘|을\s*넘|를\s*넘|미만|이하|에\s*못\s*미치)\s*(는|은|큰|많은|높은|작은|적은|낮은|인|한)?/);
+        if (ma) {
+          const mt = measureTags[0];
+          if (!mt || measureTags.length > 1 || ir.filters.length) return { ok: false, kind: 'unknown', table: tname, unknown: ['평균' + ma[1]], reason: '평균과 비교할 항목이 하나로 정해지지 않았거나, 다른 조건과 함께 쓰여 기준 평균을 정할 수 없습니다.' };
+          const tl = ma[0].slice(ma[0].search(/(보다|이상|초과|넘|미만|이하|에\s*못)/));
+          const c = mt.payload.name, cmp = /(미만|이하|못|작은|적은|낮은)/.test(tl) ? (/이하/.test(tl) ? '<=' : '<') : (/이상/.test(tl) ? '>=' : '>');
+          ir.filters.push({ expr: `${q(c)} ${cmp} (SELECT AVG(${q(c)}) FROM ${q(tname)})`, label: `${c} ${cmp} 전체 평균` });
+          ir.measures = [{ count: true }];
+          tags.push({ start: ma.index, end: ma.index + ma[0].length, kind: 'consumed', src: 'rule' });
+        } }
+      // "지급액이 가장 큰 건의 읍면동": 한 건(행) 기준 — 묶음 합계 1위로 바꿔 답하지 않는다
+      if (/(가장|제일)\s*(큰|많은|높은|작은|적은|낮은)\s*건(의|은|이|에서)?\s+[가-힣A-Za-z]/.test(text)) return { ok: false, kind: 'unknown', table: tname, unknown: ['가장 … 건의'], reason: "한 건(행) 기준으로 가장 큰 행의 항목을 찾는 질문은 아직 지원하지 않습니다. '○○별 … 가장 많은 곳'(묶음 합계 기준)으로 물어보세요." };
 
       // (7) 분포·관계
       if (/(관계|상관|산점도|연관)/.test(text) && measureTags.length >= 2) { ir.intent = 'relation'; ir.relation = [measureTags[0].payload.name, measureTags[1].payload.name]; }
@@ -821,9 +1005,33 @@
 
       // (9) 순위
       const nm = text.match(/(상위|하위|top|탑|bottom)\s*(\d+)|(\d+)\s*(개|위|곳|건|명)\s*(상위|하위)?/i);
-      const superl = /(가장|제일|최고|최저|최다|최소|1위|어느|어떤|어디|더\s*(많|높|크|적|낮|작))/.test(text);
+      // "부서별 최소/최고/최저 집행금액": 금액 바로 앞의 최소·최고·최저는 순위가 아니라 각 묶음의 최솟값/최댓값
+      let rankText = multiAgg ? text.replace(/(최댓값|최대값|최대|최고|최솟값|최소값|최소|최저)/g, (w) => ' '.repeat(w.length)) : text;
+      if (!multiAgg) { const rx = /(최소|최저|최고)\s*/g; let ma;
+        while ((ma = rx.exec(text))) {
+          const mt = measureTags.find((t) => t.start === ma.index + ma[0].length || (t.start > ma.index && t.start <= ma.index + ma[0].length + 1));
+          const im = mt && ir.measures.find((m) => m.col === mt.payload.name && !m.raw);
+          if (!im || /(가장|제일|상위|하위|순위|1위)/.test(text)) continue;
+          im.agg = ma[1] === '최고' ? 'MAX' : 'MIN';
+          if (ir.measures.length > 1 && ir.measures.some((m) => m !== im && m.col === im.col)) continue;
+          rankText = rankText.slice(0, ma.index) + ' '.repeat(ma[1].length) + rankText.slice(ma.index + ma[1].length);
+        } }
+      // "개인별 가장 큰 지출금액": 'OO별'로 묶은 뒤 금액 바로 앞의 '가장 큰/작은'은 각 묶음의 최댓값/최솟값(🟡추정)
+      if (!multiAgg && ir.groupBy.length && !/(상위|하위|순위|1위|곳|쪽|어디|어느|누가|누구)/.test(text)) {
+        const rx = /(가장|제일)\s*(큰|많은|높은|작은|적은|낮은)\s*/g; let ma;
+        while ((ma = rx.exec(text))) {
+          if (!/(별|마다)(?=$|[\s,])/.test(text.slice(0, ma.index))) continue;
+          const mt = measureTags.find((t) => t.start === ma.index + ma[0].length);
+          const im = mt && ir.measures.find((m) => m.col === mt.payload.name && !m.raw);
+          if (!im || ir.measures.length > 1) continue;
+          im.agg = /(큰|많은|높은)/.test(ma[2]) ? 'MAX' : 'MIN';
+          ir.assumptions.push(`'${ma[0].trim()} ${mt.payload.name}'${eulK(mt.payload.name)} 묶음마다의 ${im.agg === 'MAX' ? '최댓값' : '최솟값'}으로 해석`);
+          rankText = rankText.slice(0, ma.index) + ' '.repeat(ma[0].length) + rankText.slice(ma.index + ma[0].length);
+        }
+      }
+      const superl = /(가장|제일|최고|최저|최다|최소|1위|어느|어떤|어디|더\s*(많|높|크|적|낮|작))/.test(rankText);
       const orderOnly = text.match(/(많은|높은|큰|적은|낮은|작은)?\s*(순위|순서대로|순대로|순으로|순서로|순)(?![가-힣])/);
-      const nmOk = nm && !periodSpans.some(([a, b]) => nm.index >= a && nm.index < b) && !/^\d+\s*(명|건|개)\s*(이상|이하|미만|초과)/.test(nm[0] + text.slice(nm.index + nm[0].length, nm.index + nm[0].length + 3));
+      const nmOk = nm && !/^\s*당/.test(text.slice(nm.index + nm[0].length)) && !periodSpans.some(([a, b]) => nm.index >= a && nm.index < b) && !/^\d+\s*(명|건|개)\s*(이상|이하|미만|초과)/.test(nm[0] + text.slice(nm.index + nm[0].length, nm.index + nm[0].length + 3));
       if (nmOk || superl || orderOnly) {
         ir.order = { dir: ASC_ADJ.test(text) && !/(상위|top)/i.test(text) ? 'ASC' : 'DESC' };
         ir.limit = nmOk ? +(nm[2] || nm[3]) : superl ? 1 : null;
@@ -836,11 +1044,31 @@
           const mf = ir.filters.find((f) => f.op === 'IN' && f.values && f.values.length >= 2);
           if (mf) ir.groupBy.push(mf.col);
         }
+        // "집행금액이 가장 많은 사람/누가": 사람을 나타내는 항목(집행자·성명·담당자 등)이 하나면 그 항목으로 묶는다(🟡추정)
+        const pw = !ir.groupBy.length && (text.match(/(사람|누구|누가|직원|사원|공무원|교직원|임직원|고객|회원|환자|[가-힣]{1,4}자)(?!\s*(별|마다|1?\s*인당|ID|id|번호|당))(?=$|[\s,?.!]|는|은|이|가|를|을|의|들|\d)/) || (nmOk && /\d+\s*명/.test(text) ? [0, text.match(/\d+\s*명/)[0]] : null));
+        const eul = (w) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를');
+        if (pw) {
+          const pc = personCols(pw[1]);
+          if (pc.length === 1) { pushPerson(pc); ir.assumptions.push(`'${pw[1]}'${eul(pw[1])} ${pc[0].name}${pc.nameCol ? `(${pc.nameCol} 함께 표시)` : ''}(으)로 해석(사람을 나타내는 항목으로 추정)`); }
+          else if (pc.length > 1) return { ok: false, kind: 'unknown', table: tname, unknown: [pw[1]], reason: `'${pw[1]}'가 어느 항목인지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}). 항목 이름으로 물어보세요.` };
+          else if (!/^누/.test(pw[1])) return { ok: false, kind: 'unknown', table: tname, unknown: [pw[1]], reason: `'${pw[1]}'${eul(pw[1])} 나타내는 항목(이름·담당자 등)을 이 표에서 찾지 못했습니다.` };
+        }
         if (!ir.groupBy.length && /(어디|어느\s*(곳|데|쪽)|데가|곳이|쪽이|누가|누구)/.test(text)) {
           const pref = T.columns.filter((c) => c.role === 'dimension' && !filteredCols.has(c.name));
           const pick = pref.find((c) => /(부서|기관|읍면동|지역|region|department|시군구|동$)/i.test(c.name)) || pref[0];
           if (pick) { ir.groupBy.push(pick.name); ir.assumptions.push(`'어디/누구'를 ${pick.name}(으)로 해석`); }
         }
+        // "가장 큰 집행금액": 묶을 단위 없이 금액 하나에 '가장'만 붙으면 한 건 기준 최댓값/최솟값(🟡추정)
+        const mTag = measureTags.find((t) => ir.measures[0] && t.payload.name === ir.measures[0].col);
+        const tailOk = mTag && (/(가장|제일)\s*\S+\s*$/.test(text.slice(0, mTag.start)) ? /^\s*(은|는|이|가|을|를|의)?\s*(값|금액|액수)?\s*(은|는|이|가)?\s*(얼마|뭐|무엇|몇)?\s*(인가요|인가|이야|야|예요|이에요|입니까|일까|는|인지|임)?\s*[?？.!]*\s*$/.test(text.slice(mTag.end)) : /^\s*(이|가|은|는)?\s*(가장|제일)\s*\S+\s*(건|것|거|값)?\s*(은|는|이|가)?\s*(얼마|뭐|무엇|몇)?\s*[?？.!]*\s*$/.test(text.slice(mTag.end)));
+        if (!ir.groupBy.length && !nmOk && tailOk && /(가장|제일)/.test(text) && ir.measures.length === 1 && ir.measures[0].col && !/(어디|어느|누가|누구|곳|쪽|데가)/.test(text)) {
+          const m0 = ir.measures[0], agg = ir.order.dir === 'ASC' ? 'MIN' : 'MAX';
+          ir.assumptions.push(`'${text.match(/(가장|제일)\s*\S+/)[0]} ${m0.col}'을 한 건 기준 ${m0.col}의 ${agg === 'MAX' ? '최댓값' : '최솟값'}으로 해석`);
+          m0.agg = agg; ir.order = null; ir.limit = null;
+        }
+        // 순위를 매길 단위가 없는데 '가장/상위 N'을 무시하고 전체 합계를 확정으로 내지 않는다
+        if (!ir.groupBy.length && (nmOk || /(가장|제일|최다|1위|상위|하위|탑|top)/i.test(text)) && !ir.measures.some((m) => m.agg === 'MAX' || m.agg === 'MIN') && !/(최대|최소|최댓값|최솟값|최고액|최저액)/.test(text))
+          return { ok: false, kind: 'unknown', table: tname, unknown: [(nmOk ? nm[0] : text.match(/(가장|제일|최다|1위|상위|하위|탑|top)/i)[0]) + '의 단위'], reason: '무엇(어느 항목)별로 순위를 매길지 질문에 없습니다. 예: "부서별 … 가장 많은 곳"' };
         if (!ir.groupBy.length) { ir.order = null; ir.limit = null; }
       }
       if (havingTag) {
@@ -973,11 +1201,16 @@
         return `SELECT ${a} AS ${q(ir.compare.base.label)}, ${b} AS ${q(ir.compare.target.label)}, ${expr} AS ${q(ir.compare.kind === 'rate' ? '증감률' : '증감')}${FROM}${W()};`;
       }
       const sel = [], grp = [];
-      for (const g of ir.groupBy) { if (typeof g === 'string') { sel.push(q(g)); grp.push(q(g)); } else { sel.push(`${g.expr} AS ${q(g.alias)}`); grp.push(String(sel.length)); } }
+      const isSens = (g) => SENSITIVE_ID.test(g) || !!(this.tables[ir.table] && this.tables[ir.table].columns.find((x) => x.name === g && x.residentId));
+      for (const g of ir.groupBy) { if (typeof g === 'string' && isSens(g)) { sel.push(`substr(CAST(${q(g)} AS TEXT), 1, 6) || '-*******' AS ${q(g + '(가림)')}`); grp.push(q(g)); } else if (typeof g === 'string') { sel.push(q(g)); grp.push(q(g)); } else { sel.push(`${g.expr} AS ${q(g.alias)}`); grp.push(String(sel.length)); } }
       for (const m of ir.measures) sel.push(`${mexpr(m)} AS ${q(mname(m))}`);
       let sql = 'SELECT ' + sel.join(', ') + FROM + W();
       if (grp.length) sql += ' GROUP BY ' + grp.join(', ');
       if (ir.having && grp.length) sql += ` HAVING ${ir.having.expr} ${ir.having.op} ${ir.having.value}`;
+      if (ir.outer && grp.length) {   // 2단계: 묶음별 값들을 다시 요약
+        const m = ir.measures[0];
+        return ir.outer.agg === 'COUNT' ? `SELECT COUNT(*) AS ${q(ir.outer.label)} FROM (${sql});` : `SELECT ${ir.outer.agg}(${q(mname(m))}) AS ${q(ir.outer.label)} FROM (${sql});`;
+      }
       if (ir.order && grp.length) sql += ` ORDER BY ${ir.groupBy.length + 1} ${ir.order.dir}`;
       else if (ir.intent === 'trend') sql += ' ORDER BY 1';
       if (ir.limit) sql += ` LIMIT ${ir.limit}`;
