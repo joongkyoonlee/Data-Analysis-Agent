@@ -37,7 +37,7 @@ AI 모델(의미연결 임베딩 모델, SQL 생성모델)은 쓰지 않습니�
 
 ## 검증
 `node tests/run_all.js` (360문항 전체, `--learned`를 붙이면 승인 사전·승인문항 포함) 또는 `node tests/run.js tests/<세트>.json` (Node 22 이상, 폴더 안 `business_data.db` 사용, 다른 DB는 `DB` 환경변수).
-세트: public_test, blind2, real3, real4, real5, holdout, original(기존 249문항), dict_check(사전 보강 24), guard_check(답변불가·오해석 방지 20), overview_check(기초 통계·항목 목록 28), analysis_check(통계 분석·답변불가 39). 처음 보는 CSV: `python tests/unseen/make_db.py` 후 `DB=tests/unseen/unseen.db node tests/run.js tests/coverage_unseen.json`(196) · `tests/analysis_blind.json`(28). 통계 함수: `python tests/analysis_test.py`. 하드 테스트: `node tests/hard/lexicon_fuzz.js [unknown]`, `python tests/hard/lexicon_server_test.py`. 결과는 `측정결과.md`.
+세트: public_test, blind2, real3, real4, real5, holdout, original(기존 249문항), dict_check(사전 보강 24), guard_check(답변불가·오해석 방지 20), overview_check(기초 통계·항목 목록 28), analysis_check(통계 분석·답변불가 39). 처음 보는 CSV: `python tests/unseen/make_db.py` 후 `DB=tests/unseen/unseen.db node tests/run.js tests/coverage_unseen.json`(196) · `tests/analysis_blind.json`(28) · `tests/person_check.json`(사람 단위 집계 40, 가상 CSV는 `python tests/unseen/gen_person_csv.py`로 다시 만들 수 있음). 통계 함수: `python tests/analysis_test.py`. 하드 테스트: `node tests/hard/lexicon_fuzz.js [unknown]`, `python tests/hard/lexicon_server_test.py`. 결과는 `측정결과.md`.
 
 ## 알려진 한계
 - 표 1개 단위 분석(표끼리 연결 JOIN 없음), SQLite 문법.
