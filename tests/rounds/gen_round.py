@@ -76,6 +76,8 @@ def build_domain(rng, D, r):
     nP, n = D['n_person'], D['n_rows']
     ids = make_ids(rng, cols['pid'], nP)
     names = make_names(rng, nP, D['kind'])
+    if r >= 2 and cols['pname'] and D['kind'] == 'person':     # 2회차부터: 동명이인 약 10% (이름으로 묶으면 두 사람이 합쳐짐 → 식별번호로 묶어야 정답)
+        for i in rng.choice(nP, nP // 10, replace=False): names[i] = names[(i + 1) % nP]
     act = rng.pareto(1.5, nP) + 1; act /= act.sum()                  # 사람마다 건수가 고르지 않게
     who = rng.choice(nP, n, p=act)
     fixed = {g: rng.integers(len(D[g][1]), size=nP) for g in ('g1', 'g2') if D[g][0] in PERSON_FIXED}
@@ -96,7 +98,7 @@ def build_domain(rng, D, r):
 
 def fill(ph, D, cols, x):
     rep = {'P': cols['pnoun'], 'PID': cols['pid'], 'M1': cols['m1'], 'M2': cols['m2'], 'G1': cols['g1'], 'G2': cols['g2'],
-           'ITEM': cols['item'], 'EV': D['ev'], 'Y1': '2025년', 'Y2': '2026년', 'X': f'{x}'}
+           'ITEM': cols['item'], 'EV': D['ev'], 'Y1': '2025년', 'Y2': '2026년', 'X': f'{x}', 'XM': f'{x // 10000}', 'T': cols['table']}
     def sub(m):
         k, j = m.group(1), m.group(2)
         w = rep[k]
@@ -131,9 +133,12 @@ def main(r):
         x = int(np.round(np.quantile(frame[cols['m1']], .75), -int(max(0, len(str(int(frame[cols['m1']].max()))) - 2))))
         meta.append({'domain': D['key'], 'kind': D['kind'], **cols, 'rows': len(frame), 'persons': int(frame[cols['pid']].nunique()), 'x': x})
         for T in TYPES:
+            if T.get('since', 1) > r: continue                                            # 이 회차 이후에 추가된 유형
+            if T.get('money_only') and not (D['m1'][2] == 'money' and x % 10000 == 0 and x < 10**8): continue
             if T['code'] == 'G12' and D['m1'][2] not in ('money', 'bigmoney'): continue   # 값 범위가 좁으면 최댓값 동률 → 정답이 하나로 안 정해짐
             phs = T.get('ph_org') if D['kind'] == 'org' and T.get('ph_org') else T['ph']
-            if D['kind'] == 'org': phs = [p for p in phs if not re.search(r'(사람|개인|인원|몇 명|1인당|인당)', p)]
+            phs = phs + [p for k, v in sorted(T.get('ph_more', {}).items()) if k <= r for p in v]   # 회차별로 늘린 표현
+            if D['kind'] == 'org': phs = [p for p in phs if not re.search(r'(사람|개인|인원|몇 명|1인당|인당)' + ('|명당|1인' if r >= 3 else ''), p)]   # 3회차부터 '업체 한 명당'처럼 어색한 표현도 뺌
             if not phs: continue
             chosen = [phs[i] for i in sorted(rng.choice(len(phs), min(PH_PER_TYPE, len(phs)), replace=False))]
             for ph in chosen:
