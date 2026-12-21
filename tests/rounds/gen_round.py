@@ -135,6 +135,7 @@ def main(r):
         for T in TYPES:
             if T.get('since', 1) > r: continue                                            # 이 회차 이후에 추가된 유형
             if T.get('money_only') and not (D['m1'][2] == 'money' and x % 10000 == 0 and x < 10**8): continue
+            if T.get('big_only') and D['m1'][2] != 'bigmoney': continue                 # 억 단위 표현은 큰 금액 표에서만
             if T['code'] == 'G12' and D['m1'][2] not in ('money', 'bigmoney'): continue   # 값 범위가 좁으면 최댓값 동률 → 정답이 하나로 안 정해짐
             phs = T.get('ph_org') if D['kind'] == 'org' and T.get('ph_org') else T['ph']
             phs = phs + [p for k, v in sorted(T.get('ph_more', {}).items()) if k <= r for p in v]   # 회차별로 늘린 표현
