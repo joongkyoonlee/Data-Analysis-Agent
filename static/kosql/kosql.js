@@ -42,7 +42,7 @@
   const POLICY = [
     [/(예측|전망|예상해|forecast|predict|추정해)/i, '예측·전망은 과거 데이터 집계(SQL)로 답할 수 없습니다. 통계모델 분석이 필요합니다.'],
     [/(삭제|지워|지우|수정해|변경해|바꿔|업데이트|추가해|입력해|넣어|drop\b|delete\b|update\b|insert\b|alter\b)/i, '데이터 변경 요청은 허용되지 않습니다(읽기 전용).'],
-    [/((?<![민무직요임회사위교인])원인|때문|왜\s|왜$|인과|영향을|영향\s*을|영향이)/, '원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.'],
+    [/((?<![민무직요임회사위교인])원인|(?<![가-힣])이유(?=$|[\s는가를로?])|때문|왜\s|왜$|인과|영향을|영향\s*을|영향이)/, '원인·인과 판단은 집계 SQL로 답할 수 없습니다. 집계 결과는 참고자료일 뿐 인과를 증명하지 않습니다.'],
     [/(야\s*(할까|하나|해|돼|될까|합니까|하는지|할지|하는가)|해야\s*(해|하|할|돼|되|합|하나|할까)|잡아야|정해야|어떻게\s*해야|추천해|제안해|판단해|결정해|좋을까|나을까)/, '판단·정책 결정은 데이터 조회로 답할 수 없습니다. 근거가 될 집계(예: 연도별 합계 추이)를 물어보세요.'],
     [/(다른\s*표|여러\s*(개의\s*)?표|두\s*(개의\s*)?표|표(를|끼리|들을)?\s*(연결|합쳐|합치|조인|결합|붙여)|조인|\bjoin\b)/i, '여러 표를 연결(JOIN)하는 분석은 지원하지 않습니다. 표를 하나씩 골라 물어보세요.'],
     [/(내년|다음\s*(연도|해|달|분기)|향후|앞으로|미래)/, '아직 없는 미래 데이터는 조회할 수 없습니다.'],
@@ -65,14 +65,14 @@
   const isId = (name) => { const c = String(name).toLowerCase(); return ['id', 'no', 'seq'].includes(c) || /_id$|_no$|code|번호$|연번|순번|코드|우편|^사번$|^학번$|[가-힣]id$/.test(c); };
   const PREDICATE = /^(나오|나온|나왔|나와|들어가|들어간|들어온|들어왔|들어오|받|들은|듣|하는|했|한|해|된|되|됐|걸려|걸리|걸린|걸렸|다른|다르|달라|많았|많아|많은|많이|많|적었|적은|적|높았|높은|높|낮았|낮은|낮|크|큰|작|쓴|썼|쓰는|있|없|알|얼마|언제|어디|어떻게|어떤|어땠|어느|누가|누구|무엇|뭐|몇|며칠|좀|다\s|같이|함께|각|모두|전부|그리고|또|및|보이|나타|정도|대략|대충|혹시|그럼|그러면|요즘|최근|현재|지금|기준)/;
   // 사람(개인) 단위를 나타내는 항목 이름: 이름류·담당자류·개인 식별번호류(주민번호·고객ID·회원번호·사번·학번·환자번호 …)
-  const PERSON_COL = /(성명|이름|성함|담당자|담당|작성자|집행자|신청자|사용자|이용자|처리자|직원|사원|사번|주민|고객|회원|가입자|수급자|환자|학번|학생|민원인|공무원|교직원|임직원|근로자|교육생|수강생)|[가-힣]{2,}(자|인)(명|번호|ID|id)?(?<!(이자|투자|출자|융자|적자|흑자|숫자|문자|원자|증자|감자|확인|원인|요인|승인|법인|공인|용인|기인|시인|부인|입인|사업자|공급자)(명|번호|ID|id)?)$|^(full_?)?name$|(^|_)(person|employee|emp|staff|owner|assignee|user|customer|member|client|patient|applicant|ssn|resident)(_?(id|no|num|name|code))?$/i;
+  const PERSON_COL = /(성명|이름|성함|담당자|담당|작성자|집행자|신청자|사용자|이용자|처리자|직원|사원|사번|주민|고객|회원|가입자|수급자|환자|학번|학생|민원인|공무원|교직원|임직원|근로자|교육생|수강생)|[가-힣]{2,}(자|인)(명|번호|ID|id)?(?<!(이자|투자|(?<!대)출자|융자|적자|흑자|숫자|문자|원자|증자|감자|확인|원인|요인|승인|법인|공인|용인|기인|시인|부인|입인|사업자|공급자)(명|번호|ID|id)?)$|^(full_?)?name$|(^|_)(person|employee|emp|staff|owner|assignee|user|customer|member|client|patient|applicant|ssn|resident)(_?(id|no|num|name|code))?$/i;
   const eulK = (w) => { const k = w.charCodeAt(w.length - 1) - 0xac00; return k >= 0 && k < 11172 ? (k % 28 ? '을' : '를') : '을(를)'; };
   const roK = (w) => { const k = w.charCodeAt(w.length - 1) - 0xac00; return k >= 0 && k < 11172 ? (k % 28 && k % 28 !== 8 ? '으로' : '로') : '(으)로'; };
   const NOT_PERSON_COL = /(부서|기관|팀$|소속|지역|주소|연락처|전화|시설|사업|상품|제품|품목|도서|과목|업체|거래처|학교|수$|건수|인원|product|item|dept|department|region|address|phone)/i;   // '담당부서'·'시설이름'처럼 사람 항목이 아닌 것
   const CATEGORY_LIKE = /(등급|유형|구분|분류|종류|그룹|계층|연령|나이|성별|직급|직위|tier|grade|type|level|class|segment|group|category|age|gender|sex)/i;   // 사람 하나하나가 아니라 무리를 나타내는 항목
   const isPersonCol = (c) => c.role !== 'measure' && c.role !== 'date' && (c.residentId || (PERSON_COL.test(c.name) && !CATEGORY_LIKE.test(c.name) && !NOT_PERSON_COL.test(c.name)));
   const SENSITIVE_ID = /(주민|resident|ssn|외국인\s*등록)/i;   // 결과 표에 그대로 보이면 안 되는 개인 식별번호 → 앞부분만 보이게 가린다
-  const PERSON_WORD = /^(사람|개인|인원|직원|사원|담당자|담당|직원들|사람들|사용자|이용자|작성자|집행자|신청자|처리자|구성원|인|명|누구|고객|고객들|회원|회원들|환자|학생|가입자|수급자|민원인|대상자|공무원|공무원들|교직원|임직원|근로자|공직자)$|^[가-힣]{1,5}(자|인)(들)?$(?<!(사업자|공급자|이자|투자|확인|원인|요인|승인|법인))/;
+  const PERSON_WORD = /^(사람|개인|인원|직원|사원|담당자|담당|직원들|사람들|사용자|이용자|작성자|집행자|신청자|처리자|구성원|인|명|누구|고객|고객들|회원|회원들|환자|학생|가입자|수급자|민원인|대상자|공무원|공무원들|교직원|임직원|근로자|공직자|교육생|수강생|교육생들|수강생들)$|^[가-힣]{1,5}(자|인)(들)?$(?<!(사업자|공급자|이자|투자|확인|원인|요인|승인|법인))/;
   const FORMAL_NOUN = /^(공무원|직원|직원들|인원|대상|대상자|사업들|시설들|보통|주로|대략|평소|봐줘|봐|정리|정리해|알려|횟수|종류별|비율|비중|퍼센트|우리|저희|우리시|당|본|해당|사람|사람들|분|분들|명|게|거|것|건|데|곳|쪽|곳들|것들|건들|경우|수치|숫자|결과|자료|현황|통계|내용|목록|리스트|명단|항목|부분|순|순서|순위|위|등|들|중|전체|합)$/;
   const SUFFIX = /(일자|일시|번호|기관|구분|유형|여부|결과|등급|명|액|일|수|비용|금액)$/;
 
@@ -203,7 +203,7 @@
       res.sort((a, b) => a.at - b.at);
       for (let i = 0; i + 1 < res.length; i++) {
         const a = res[i], b = res[i + 1], between = text.slice(a.at + a.len, b.at), tail = text.slice(b.at + b.len, b.at + b.len + 4);
-        if (/^\s*(부터|~|-|에서)\s*$/.test(between) || (/부터/.test(a.label + text.slice(a.at, a.at + a.len)) && /^\s*까지/.test(tail))) {
+        if (/^\s*(부터|~|-|에서)\s*$/.test(between) || (/ 이후$/.test(a.label) && /까지$/.test(b.label) && /^\s*$/.test(between) && a.start && b.end) || (/부터/.test(a.label + text.slice(a.at, a.at + a.len)) && /^\s*까지/.test(tail))) {
           let start = a.start; if (!start && /(\d{4})\s*년\s*(\d{1,2})\s*월/.test(text.slice(a.at, a.at + a.len))) { const mm = text.slice(a.at, a.at + a.len).match(/(\d{4})\s*년\s*(\d{1,2})/); start = ymd(+mm[1], +mm[2], 1); }
           let end = b.end;
           // "2026년 1월부터 3월까지"에서 연도가 없는 쪽은 앞 연도를 따른다
@@ -662,6 +662,12 @@
         if (m && d) t = (t.slice(0, m.index) + t.slice(m.index + m[0].length)).replace(d[0], `${+d[1] - 1}년 ${+d[2]}월 대비 ${d[1]}년 ${+d[2]}월`); }
       // "2025년보다 2026년에 □□ 합계가 얼마나 늘었어" → "2025년 대비 2026년 □□ 합계 증감"
       t = t.replace(/(\d{4}\s*년(?:\s*\d{1,2}\s*월)?)\s*보다\s*(\d{4}\s*년(?:\s*\d{1,2}\s*월)?)\s*(?:에는|에|엔)?\s+(.+?)(?:이|가)?\s*(?:얼마나|몇\s*(?:건|명|개))\s*(?:늘었|줄었|증가했|감소했|변했|늘어났|줄어들었)[가-힣]*\??$/, '$1 대비 $2 $3 증감');
+      // "2025년 3~6월" → "2025년 3월~6월", "2025년 3월부터 2025년 6월까지" → "2025년 3월부터 6월까지", "2025년 연간 합계" → "2025년 합계"
+      t = t.replace(/(\d{1,2})\s*[~∼]\s*(\d{1,2})\s*월/g, '$1월~$2월')
+        .replace(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(부터|에서)\s*\1\s*년\s*(?=\d{1,2}\s*월)/g, '$1년 $2월$3 ')
+        .replace(/(\d{4})\s*년\s*(?:의\s*)?연간(?=\s)/g, '$1년');
+      // "2026년 10월 □□ 합계가 9월보다 얼마나 늘었어" → "2026년 10월 □□ 합계 9월 대비 증감"
+      t = t.replace(/(?:이|가)?\s+((?:\d{4}\s*년\s*)?\d{1,2}\s*월|\d{4}\s*년|전월|전년|작년|지난\s*달|지난해)\s*보다\s*(?:얼마나|몇\s*(?:건|명|개))\s*(?:늘었|줄었|증가했|감소했|변했|늘어났|줄어들었)[가-힣]*\??$/, ' $1 대비 증감');
       return t;
     }
 
@@ -733,7 +739,7 @@
         if (/(상대자|상대방|업체|거래처|공급자|사업자)$/.test(key)) {   // 사람 대신 업체 단위: 업체코드·상호 등
           res = T.columns.filter((c) => c.role !== 'measure' && c.role !== 'date' && /(업체|거래처|상호|계약상대|공급자|사업자)(등록)?(코드|번호|ID|id|명)?$/.test(c.name) && !(c.distinct != null && c.distinct <= 1));
         }
-        else if (key && !/^(사람|개인|인원|구성원|인|명|누구|누가|\d+\s*명)$/.test(key)) { const sp = all.filter((c) => c.name.includes(key)); if (sp.length) res = sp; else if (/^(고객|회원|환자|학생|가입자|수급자|민원인)$/.test(key)) res = []; }
+        else if (key && !/^(사람|개인|인원|구성원|인|명|누구|누가|\d+\s*명)$/.test(key)) { const sp = all.filter((c) => c.name.includes(key)); if (sp.length) res = sp; else if (key === '민원인') { const al = all.filter((c) => /(신청인|청구인|민원)/.test(c.name)); res = al; if (al.length) res.alias = true; } else if (/^(고객|회원|환자|학생|가입자|수급자)$/.test(key)) res = []; }
         // 같은 사람을 가리키는 번호+이름 한 쌍(직원번호·이름, 고객ID·민원인명)이면 번호로 묶고 이름은 함께 보여준다(동명이인 구분)
         // 말에 맞는 항목이 이름 하나뿐인데(집행자→집행자명) 사람 번호 항목도 따로 있으면, 값 수가 비슷할 때(같은 사람을 가리킴) 번호로 묶는다(동명이인 구분)
         if (res.length === 1 && /(이름|성명|성함|명)$|name$/i.test(res[0].name) && !(res[0].role === 'id')) {
@@ -771,6 +777,25 @@
           for (let i = tags.length - 1; i >= 0; i--) if (tags[i].kind === 'num' && tags[i].start < mh.index + mh[0].length && tags[i].end > mh.index) tags.splice(i, 1);
           tags.push({ start: mh.index, end: mh.index + mh[0].length, kind: 'consumed', src: 'rule' }, { start: pcue.index, end: pcue.index + pcue[0].length, kind: 'consumed', src: 'rule' });
         } }
+      // "집행금액 합계가 2900000 이상인 집행자 수" · "이용요금을 모두 합쳐 58000 넘는 회원은 몇 명": 사람마다 합계(평균)를 낸 뒤 조건에 맞는 사람 수(2단계)
+      let sumHaving = null;
+      if (!countHaving) {
+        const pcue = text.match(/(사람|직원|사원|공무원|교직원|임직원|근로자|교육생|수강생|고객|회원|환자|학생|업체|거래처|[가-힣]{1,5}자|[가-힣]{1,4}인)\s*(는|은|이|가)?\s*(모두|총|전체)?\s*(수|몇\s*명|몇\s*곳|인원)(?=$|[\s?.!]|는|은|가|이)/);
+        const isP = pcue && (PERSON_WORD.test(pcue[1]) || /^(업체|거래처)$/.test(pcue[1]));
+        const nums = tags.filter((t) => t.kind === 'num');
+        if (isP && nums.length === 1) {
+          const g = nums[0], prev = tags.filter((t) => t.kind === 'col' && t.payload.role === 'measure' && t.end <= g.start).pop();
+          const mid = prev ? text.slice(prev.end, g.start) : '';
+          const am = mid.match(/^\s*(?:의\s*)?(합계|총액|총합|합|누계|평균)\s*(?:이|가|은|는)?\s*$|^\s*(?:을|를)?\s*(?:모두|다|전부)?\s*(합쳐|합친|합해|합하면|더해|더한|더하면)(?:서)?\s*(?:이|가)?\s*$/);
+          if (prev && am && pcue.index > g.end) {
+            const pc = personCols(pcue[1]);
+            if (pc.length !== 1) return { ok: false, kind: 'unknown', table: tname, unknown: [pcue[1]], reason: pc.length ? `'${pcue[1]}'를 어느 항목으로 셀지 정할 수 없습니다(후보: ${pc.map((c) => c.name).join(', ')}).` : `'${pcue[1]}'를 셀 사람 항목(이름·번호·ID 등)을 이 표에서 찾지 못했습니다.` };
+            sumHaving = { col: pc[0].name, m: prev.payload.name, agg: am[1] === '평균' ? 'AVG' : 'SUM', op: g.payload.op, value: g.payload.value, word: pcue[1] };
+            tags.splice(tags.indexOf(g), 1);
+            tags.push({ start: prev.end, end: g.end, kind: 'consumed', src: 'rule' }, { start: pcue.index, end: pcue.index + pcue[0].length, kind: 'consumed', src: 'rule' });
+          }
+        }
+      }
       // (2) 숫자 조건 → 바로 앞 측정 컬럼
       const consumed = new Set();
       for (const g of tags.filter((t) => t.kind === 'num')) {
@@ -799,6 +824,9 @@
       const periodSpans = periods.map((p) => [p.at, p.at + p.len]);
       if (/(대비|비교해|보다)/.test(text) && periods.length >= 2) {
         const s = [...periods].sort((a, b) => a.at - b.at);
+        // "2026년 10월 … 전월 대비" · "10월 합계가 9월 대비": '대비/보다' 바로 앞의 기간이 기준(base)
+        const bi = s.findIndex((p) => /^\s*(대비|보다|과\s*비교|와\s*비교)/.test(text.slice(p.at + p.len)));
+        if (s.length === 2 && bi === 1) s.reverse();
         ir.compare = { base: s[0], target: s[1], kind: /(율|률|%|퍼센트)/.test(text) ? 'rate' : 'diff', col: dateCol };
         ir.intent = 'compare';
         if (!dateCol && yearCol && s[0].fullYear && s[1].fullYear) { ir.compare.yearCol = yearCol.name; ir.compare.col = yearCol.name; }
@@ -946,7 +974,7 @@
         if (cntPos < firstM) ir.measures.unshift({ count: true }); else ir.measures.push({ count: true });
       } else if (/(건수|개수|몇\s*(건|개|곳|명))/.test(text) && !aggTag && ir.measures.length && ir.measures.every((m) => m.col) && measureTags.some((t) => text.slice(t.start, t.end) === t.payload.name) && /(랑|이랑|와|과|및|,|하고)/.test(text)) {
         const firstM = Math.min(...measureTags.map((t) => t.start)); if (cntPos < firstM) ir.measures.unshift({ count: true }); else ir.measures.push({ count: true });
-      } else if (/(건수|개수|몇\s*(건|개|곳|명))/.test(text) && !aggTag && ir.measures.every((m) => m.col)) {
+      } else if (/(건수|개수|횟수|몇\s*(건|개|곳|명)|몇\s*(번|회)(?!\s*째))/.test(text) && !aggTag && ir.measures.every((m) => m.col)) {
         ir.notes.push(`'${ir.measures.map((m) => m.col).join(', ')}' 대신 건수를 셉니다('건수'를 명시함)`);
         ir.measures = [{ count: true }];
       }
@@ -1026,6 +1054,15 @@
         ir.outer = countHaving.ratio ? { agg: 'RATIO', label: `비율(${countHaving.n}건 ${countHaving.w}인 ${/(업체|거래처|상대자)/.test(countHaving.word) ? '업체' : '사람'})` }
           : { agg: 'COUNT', label: `${/(업체|거래처|상대자)/.test(countHaving.word) ? '업체 수' : '인원'}(${countHaving.n}건 ${countHaving.w})` };
         ir.assumptions.push(`'${countHaving.word}'를 ${countHaving.col}로 보고, ${countHaving.col}마다 건수를 센 뒤 조건(${countHaving.op} ${countHaving.n})에 맞는 수를 계산`);
+      }
+
+      if (sumHaving) {
+        if (ir.groupBy.length) return { ok: false, kind: 'unknown', table: tname, unknown: [sumHaving.word], reason: `'${sumHaving.word} 수'는 묶음 없이 셉니다. 예: "${sumHaving.m} 합계가 100 이상인 ${sumHaving.word} 수"` };
+        const sh = sumHaving, an = sh.agg === 'AVG' ? '평균' : '합계', biz = /(업체|거래처|상대자)/.test(sh.word);
+        ir.measures = [{ agg: sh.agg, col: sh.m }]; ir.groupBy = [sh.col];
+        ir.having = { expr: `${sh.agg}(${q(sh.m)})`, op: sh.op, value: sh.value, label: `${sh.m} ${an} ${sh.op} ${sh.value}` };
+        ir.outer = { agg: 'COUNT', label: `${biz ? '업체 수' : '인원'}(${sh.m} ${an} ${sh.op} ${sh.value})` };
+        ir.assumptions.push(`'${sh.word}'를 ${sh.col}로 보고, ${sh.col}마다 ${sh.m} ${an}${eulK(an)} 낸 뒤 조건(${sh.op} ${sh.value})에 맞는 수를 계산`);
       }
 
       if (newcomer) {
