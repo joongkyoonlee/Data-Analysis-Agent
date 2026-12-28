@@ -96,21 +96,21 @@ def build_domain(rng, D, r):
     if D['g1'][0] == D['g2'][0]: raise ValueError('g1==g2')
     return t, cols, frame
 
-def fill(ph, D, cols, x):
+def fill(ph, D, cols, x, ext=None):
     rep = {'P': cols['pnoun'], 'PID': cols['pid'], 'M1': cols['m1'], 'M2': cols['m2'], 'G1': cols['g1'], 'G2': cols['g2'],
-           'ITEM': cols['item'], 'EV': D['ev'], 'Y1': '2025년', 'Y2': '2026년', 'X': f'{x}', 'XM': f'{x // 10000}', 'T': cols['table']}
+           'ITEM': cols['item'], 'EV': D['ev'], 'Y1': '2025년', 'Y2': '2026년', 'X': f'{x}', 'XM': f'{x // 10000}', 'T': cols['table'], **(ext or {})}
     def sub(m):
         k, j = m.group(1), m.group(2)
         w = rep[k]
         return josa(w, j) if j else w
     return re.sub(r'\{([A-Z0-9]+?)(이|가|을|를|은|는|과|와)?\}', sub, ph)
 
-def truth_sql(T, ph, cols, x):
+def truth_sql(T, ph, cols, x, ext=None):
     tr = T['truth']
     if isinstance(tr, dict):
         tr = next(v for k, v in tr.items() if k and k in ph) if any(k and k in ph for k in tr) else tr['']
     f = {'t': Q(cols['table']), 'id': Q(cols['pid']), 'm1': Q(cols['m1']), 'm2': Q(cols['m2']), 'g1': Q(cols['g1']), 'g2': Q(cols['g2']),
-         'item': Q(cols['item']), 'd': Q(cols['date']), 'y1': '2025', 'y2': '2026', 'x': str(x)}
+         'item': Q(cols['item']), 'd': Q(cols['date']), 'y1': '2025', 'y2': '2026', 'x': str(x), **(ext or {})}
     return re.sub(r'\{(\w+)\}', lambda m: f[m.group(1)], tr)
 
 def main(r):
@@ -132,6 +132,13 @@ def main(r):
         frame.to_csv(os.path.join(out, 'csv', f'{t}.csv'), index=False, encoding='utf-8-sig')
         x = int(np.round(np.quantile(frame[cols['m1']], .75), -int(max(0, len(str(int(frame[cols['m1']].max()))) - 2))))
         meta.append({'domain': D['key'], 'kind': D['kind'], **cols, 'rows': len(frame), 'persons': int(frame[cols['pid']].nunique()), 'x': x})
+        ext_f, ext_t = {}, {}
+        if r >= 4:   # 4회차부터: 범주 값 하나(V1)와 사람별 합계 기준값(XS, 사람별 합계의 중앙값을 유효숫자 2자리로)
+            ps = frame.groupby(cols['pid'])[cols['m1']].sum().median()
+            xs = int(float(f'{ps:.2g}'))
+            v1 = D['g1'][1][0]
+            ext_f = {'V1': v1, 'XS': str(xs)}; ext_t = {'v1': v1, 'xs': str(xs)}
+            meta[-1].update({'v1': v1, 'xs': xs})
         for T in TYPES:
             if T.get('since', 1) > r: continue                                            # 이 회차 이후에 추가된 유형
             if T.get('money_only') and not (D['m1'][2] == 'money' and x % 10000 == 0 and x < 10**8): continue
@@ -143,8 +150,8 @@ def main(r):
             if not phs: continue
             chosen = [phs[i] for i in sorted(rng.choice(len(phs), min(PH_PER_TYPE, len(phs)), replace=False))]
             for ph in chosen:
-                q = fill(ph, D, cols, x)
-                case = [f"{T['code']} {T['name']}", t, q, T['mode'], truth_sql(T, ph, cols, x)]
+                q = fill(ph, D, cols, x, ext_f)
+                case = [f"{T['code']} {T['name']}", t, q, T['mode'], truth_sql(T, ph, cols, x, ext_t)]
                 to_hold = rng.random() < HOLDOUT_RATE      # 난수는 항상 뽑아 시드 흐름을 고정(재현성)
                 (hold if to_hold and q not in seen else dev).append(case)
     for f, v in (('dev.json', dev), ('holdout.json', hold), ('meta.json', meta)):
